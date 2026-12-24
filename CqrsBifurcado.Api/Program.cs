@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
+using Microsoft.OpenApi;
+using Scalar.AspNetCore;
 using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using CqrsBifurcado.Api;
@@ -19,7 +21,85 @@ using CqrsBifurcado.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "Fila SaaS API";
+        document.Info.Version = "v1";
+        document.Info.Description = "Engine único de fila de atendimento multitenant. Tenant no header X-Tenant; auth JWT bearer.";
+
+        var bearerRef = new OpenApiSecuritySchemeReference("Bearer", document, null);
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT"
+        };
+        document.Security ??= new List<OpenApiSecurityRequirement>();
+        document.Security.Add(new OpenApiSecurityRequirement { [bearerRef] = new List<string>() });
+
+        foreach (var pathItem in document.Paths)
+        {
+            foreach (var op in pathItem.Value.Operations.Values)
+            {
+                if (pathItem.Key.StartsWith("/auth"))
+                {
+                    op.Security = new List<OpenApiSecurityRequirement>();
+                }
+
+                op.Responses ??= new OpenApiResponses();
+                op.Responses["400"] = new OpenApiResponse { Description = "Validação/entrada inválida" };
+                op.Responses["401"] = new OpenApiResponse { Description = "Não autenticado" };
+                op.Responses["403"] = new OpenApiResponse { Description = "Tenant diverge ou role insuficiente" };
+                op.Responses["409"] = new OpenApiResponse { Description = "Regra de negócio" };
+                op.Tags = new HashSet<OpenApiTagReference>();
+                var grupo = pathItem.Key.Trim('/').Split('/')[0];
+                op.Tags.Add(new OpenApiTagReference($"#/tags/{grupo}"));
+            }
+        }
+        return Task.CompletedTask;
+    });
+
+    options.AddOperationTransformer((operation, context, _) =>
+    {
+        operation.Parameters = new List<IOpenApiParameter>();
+        operation.Parameters.Add(new OpenApiParameter
+        {
+            Name = "X-Tenant",
+            In = ParameterLocation.Header,
+            Required = true,
+            Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+            Description = "Tenant da empresa (default, acme ou tenantId da empresa)"
+        });
+
+        var docProp = context.GetType().GetProperty("Document");
+        var doc = docProp?.GetValue(context) as Microsoft.OpenApi.OpenApiDocument;
+        if (doc?.Paths is not null)
+        {
+            foreach (var pathItem in doc.Paths)
+            {
+                foreach (var op2 in pathItem.Value.Operations.Values)
+                {
+                    if (pathItem.Key.StartsWith("/auth"))
+                    {
+                        op2.Security = new List<OpenApiSecurityRequirement>();
+                    }
+
+                    op2.Responses ??= new OpenApiResponses();
+                    op2.Responses["400"] = new OpenApiResponse { Description = "Validação/entrada inválida" };
+                    op2.Responses["401"] = new OpenApiResponse { Description = "Não autenticado" };
+                    op2.Responses["403"] = new OpenApiResponse { Description = "Tenant diverge ou role insuficiente" };
+                    op2.Responses["409"] = new OpenApiResponse { Description = "Regra de negócio" };
+                    op2.Tags = new HashSet<OpenApiTagReference> { new OpenApiTagReference($"#/tags/{pathItem.Key.Trim('/').Split('/')[0]}") };
+                }
+            }
+        }
+        return Task.CompletedTask;
+    });
+});
 builder.Services.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase("auth"));
 builder.Services.AddIdentity<AppUser, IdentityRole>(o => o.SignIn.RequireConfirmedAccount = false)
     .AddEntityFrameworkStores<AppDbContext>()
@@ -88,10 +168,8 @@ builder.Services.AddHostedService<FilaJob>();
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
+app.MapOpenApi().AllowAnonymous();
+app.MapScalarApiReference().AllowAnonymous();
 
 // seed multitenant: setores com guichês por tenant (streams chaveadas tenant|id)
 var caixa = Guid.Parse("10000000-0000-0000-0000-000000000001");
@@ -570,6 +648,10 @@ app.MapPost("/agendamentos/{agendamentoId:guid}/atender", async (Guid agendament
         return Results.BadRequest(new { error = ex.Message });
     }
 });
+
+
+
+
 
 static string ObterChaveJwt(IConfiguration config)
 {
