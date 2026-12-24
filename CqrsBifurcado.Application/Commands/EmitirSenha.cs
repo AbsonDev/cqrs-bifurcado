@@ -1,15 +1,16 @@
 using CqrsBifurcado.Domain;
+using MediatR;
 
 namespace CqrsBifurcado.Application.Commands;
 
-public sealed record EmitirSenhaCommand(Guid SetorId, Categoria Categoria) : ICommand<EmitirSenhaResult>;
+public sealed record EmitirSenhaCommand(Guid SetorId, Categoria Categoria) : IRequest<EmitirSenhaResult>;
 
 public sealed record EmitirSenhaResult(Guid SenhaId, int Numero);
 
 public sealed class EmitirSenhaHandler(ISenhaRepository repository, ISetorRepository setores)
-    : ICommandHandler<EmitirSenhaCommand, EmitirSenhaResult>
+    : IRequestHandler<EmitirSenhaCommand, EmitirSenhaResult>
 {
-    public async Task<EmitirSenhaResult> HandleAsync(EmitirSenhaCommand command, CancellationToken ct = default)
+    public async Task<EmitirSenhaResult> Handle(EmitirSenhaCommand command, CancellationToken ct = default)
     {
         if (await setores.GetAsync(command.SetorId, ct) is null)
             throw new InvalidOperationException("Setor não encontrado.");

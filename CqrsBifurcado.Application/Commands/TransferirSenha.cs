@@ -1,15 +1,16 @@
 using CqrsBifurcado.Domain;
+using MediatR;
 
 namespace CqrsBifurcado.Application.Commands;
 
-public sealed record TransferirSenhaCommand(Guid SenhaId, Guid SetorDestino) : ICommand<TransferirSenhaResult>;
+public sealed record TransferirSenhaCommand(Guid SenhaId, Guid SetorDestino) : IRequest<TransferirSenhaResult>;
 
 public sealed record TransferirSenhaResult(Guid NovaSenhaId, int Numero);
 
 public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRepository setores)
-    : ICommandHandler<TransferirSenhaCommand, TransferirSenhaResult>
+    : IRequestHandler<TransferirSenhaCommand, TransferirSenhaResult>
 {
-    public async Task<TransferirSenhaResult> HandleAsync(TransferirSenhaCommand command, CancellationToken ct = default)
+    public async Task<TransferirSenhaResult> Handle(TransferirSenhaCommand command, CancellationToken ct = default)
     {
         var senha = await repository.GetAsync(command.SenhaId, ct)
             ?? throw new InvalidOperationException("Senha não encontrada.");

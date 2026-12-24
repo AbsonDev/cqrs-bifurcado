@@ -34,7 +34,7 @@ Categoria: `0` = Normal, `1` = Preferencial.
 CqrsBifurcado.Domain/          # aggregates Senha/Setor, value objects, policy (FilaDeAtendimento), repositórios (interfaces)
 CqrsBifurcado.Application/     # casos de uso CQRS: commands/queries da fila
 CqrsBifurcado.Infrastructure/ # event store append-only, repositórios event-sourced, projeção do painel inscrita nos fatos
-CqrsBifurcado.Api/             # endpoints finos + dispatchers + composition root
+CqrsBifurcado.Api/             # endpoints finos + MediatR (mediator.Send) + composition root
 ```
 
 Regra de dependência: tudo aponta pro centro. A fila de negócio **não é fila de broker** — é estado event-sourced; mensageria (RabbitMQ/MassTransit) entraria depois nas bordas, com outbox.

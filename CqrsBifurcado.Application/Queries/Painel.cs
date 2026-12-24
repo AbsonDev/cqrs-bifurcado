@@ -1,21 +1,22 @@
 using CqrsBifurcado.Application;
+using MediatR;
 
 namespace CqrsBifurcado.Application.Queries;
 
-public sealed record PainelDoSetorQuery(Guid SetorId) : IQuery<PainelDto>;
+public sealed record PainelDoSetorQuery(Guid SetorId) : IRequest<PainelDto>;
 
-public sealed record SetoresQuery() : IQuery<IReadOnlyList<SetorDto>>;
+public sealed record SetoresQuery() : IRequest<IReadOnlyList<SetorDto>>;
 
 public sealed class PainelDoSetorHandler(IPainelReadModel painel)
-    : IQueryHandler<PainelDoSetorQuery, PainelDto>
+    : IRequestHandler<PainelDoSetorQuery, PainelDto>
 {
-    public Task<PainelDto> HandleAsync(PainelDoSetorQuery query, CancellationToken ct = default)
+    public Task<PainelDto> Handle(PainelDoSetorQuery query, CancellationToken ct = default)
         => Task.FromResult(painel.PainelDoSetor(query.SetorId));
 }
 
 public sealed class SetoresHandler(IPainelReadModel painel)
-    : IQueryHandler<SetoresQuery, IReadOnlyList<SetorDto>>
+    : IRequestHandler<SetoresQuery, IReadOnlyList<SetorDto>>
 {
-    public Task<IReadOnlyList<SetorDto>> HandleAsync(SetoresQuery query, CancellationToken ct = default)
+    public Task<IReadOnlyList<SetorDto>> Handle(SetoresQuery query, CancellationToken ct = default)
         => Task.FromResult(painel.Setores());
 }

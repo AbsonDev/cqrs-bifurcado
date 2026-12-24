@@ -1,5 +1,5 @@
-using CqrsBifurcado.Api.Dispatchers;
 using CqrsBifurcado.Application;
+using MediatR;
 using CqrsBifurcado.Application.Commands;
 using CqrsBifurcado.Application.Queries;
 using CqrsBifurcado.Domain;
@@ -8,7 +8,7 @@ using CqrsBifurcado.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
-builder.Services.AddCqrs(typeof(EmitirSenhaHandler).Assembly);
+builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly));
 builder.Services.AddSingleton<SenhaReadModel>();
 builder.Services.AddSingleton<IPainelReadModel>(sp => sp.GetRequiredService<SenhaReadModel>());
 builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<SenhaReadModel>());
@@ -40,11 +40,11 @@ await setorRepo.SaveAsync(Setor.Criar(suporte, "Suporte", new[]
 
 // ─── COMMANDS ──────────────────────────────────────────────────────
 
-app.MapPost("/senhas", async (EmitirSenhaCommand command, ICommandDispatcher bus) =>
+app.MapPost("/senhas", async (EmitirSenhaCommand command, IMediator mediator) =>
 {
     try
     {
-        var result = await bus.Send(command);
+        var result = await mediator.Send(command);
         return Results.Created($"/senhas/{result.SenhaId}", result);
     }
     catch (InvalidOperationException ex)
@@ -53,11 +53,11 @@ app.MapPost("/senhas", async (EmitirSenhaCommand command, ICommandDispatcher bus
     }
 });
 
-app.MapPost("/guiches/{guicheId:guid}/chamar", async (Guid guicheId, ChamarProximaBody body, ICommandDispatcher bus) =>
+app.MapPost("/guiches/{guicheId:guid}/chamar", async (Guid guicheId, ChamarProximaBody body, IMediator mediator) =>
 {
     try
     {
-        var result = await bus.Send(new ChamarProximaCommand(body.SetorId, guicheId));
+        var result = await mediator.Send(new ChamarProximaCommand(body.SetorId, guicheId));
         return Results.Ok(result);
     }
     catch (FilaVaziaException)
@@ -74,11 +74,11 @@ app.MapPost("/guiches/{guicheId:guid}/chamar", async (Guid guicheId, ChamarProxi
     }
 });
 
-app.MapPost("/senhas/{senhaId:guid}/comparecer", async (Guid senhaId, ComparecerBody body, ICommandDispatcher bus) =>
+app.MapPost("/senhas/{senhaId:guid}/comparecer", async (Guid senhaId, ComparecerBody body, IMediator mediator) =>
 {
     try
     {
-        var result = await bus.Send(new RegistrarComparecimentoCommand(senhaId, body.GuicheId));
+        var result = await mediator.Send(new RegistrarComparecimentoCommand(senhaId, body.GuicheId));
         return Results.Ok(result);
     }
     catch (RegraDeNegocioException ex)
@@ -91,11 +91,11 @@ app.MapPost("/senhas/{senhaId:guid}/comparecer", async (Guid senhaId, Comparecer
     }
 });
 
-app.MapPost("/senhas/{senhaId:guid}/encerrar", async (Guid senhaId, ICommandDispatcher bus) =>
+app.MapPost("/senhas/{senhaId:guid}/encerrar", async (Guid senhaId, IMediator mediator) =>
 {
     try
     {
-        var result = await bus.Send(new EncerrarAtendimentoCommand(senhaId));
+        var result = await mediator.Send(new EncerrarAtendimentoCommand(senhaId));
         return Results.Ok(result);
     }
     catch (RegraDeNegocioException ex)
@@ -108,11 +108,11 @@ app.MapPost("/senhas/{senhaId:guid}/encerrar", async (Guid senhaId, ICommandDisp
     }
 });
 
-app.MapPost("/senhas/{senhaId:guid}/desistir", async (Guid senhaId, ICommandDispatcher bus) =>
+app.MapPost("/senhas/{senhaId:guid}/desistir", async (Guid senhaId, IMediator mediator) =>
 {
     try
     {
-        var result = await bus.Send(new DesistirDaFilaCommand(senhaId));
+        var result = await mediator.Send(new DesistirDaFilaCommand(senhaId));
         return Results.Ok(result);
     }
     catch (RegraDeNegocioException ex)
@@ -125,11 +125,11 @@ app.MapPost("/senhas/{senhaId:guid}/desistir", async (Guid senhaId, ICommandDisp
     }
 });
 
-app.MapPost("/senhas/{senhaId:guid}/transferir", async (Guid senhaId, TransferirBody body, ICommandDispatcher bus) =>
+app.MapPost("/senhas/{senhaId:guid}/transferir", async (Guid senhaId, TransferirBody body, IMediator mediator) =>
 {
     try
     {
-        var result = await bus.Send(new TransferirSenhaCommand(senhaId, body.SetorDestino));
+        var result = await mediator.Send(new TransferirSenhaCommand(senhaId, body.SetorDestino));
         return Results.Ok(result);
     }
     catch (RegraDeNegocioException ex)
@@ -144,15 +144,15 @@ app.MapPost("/senhas/{senhaId:guid}/transferir", async (Guid senhaId, Transferir
 
 // ─── QUERIES ────────────────────────────────────────────────────────
 
-app.MapGet("/setores", async (IQueryDispatcher bus) =>
+app.MapGet("/setores", async (IMediator mediator) =>
 {
-    var setores = await bus.Execute(new SetoresQuery());
+    var setores = await mediator.Send(new SetoresQuery());
     return Results.Ok(setores);
 });
 
-app.MapGet("/painel/{setorId:guid}", async (Guid setorId, IQueryDispatcher bus) =>
+app.MapGet("/painel/{setorId:guid}", async (Guid setorId, IMediator mediator) =>
 {
-    var painel = await bus.Execute(new PainelDoSetorQuery(setorId));
+    var painel = await mediator.Send(new PainelDoSetorQuery(setorId));
     return Results.Ok(painel);
 });
 

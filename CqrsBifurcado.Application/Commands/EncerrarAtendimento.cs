@@ -1,15 +1,16 @@
 using CqrsBifurcado.Domain;
+using MediatR;
 
 namespace CqrsBifurcado.Application.Commands;
 
-public sealed record EncerrarAtendimentoCommand(Guid SenhaId) : ICommand<EncerrarAtendimentoResult>;
+public sealed record EncerrarAtendimentoCommand(Guid SenhaId) : IRequest<EncerrarAtendimentoResult>;
 
 public sealed record EncerrarAtendimentoResult(Guid SenhaId);
 
 public sealed class EncerrarAtendimentoHandler(ISenhaRepository repository)
-    : ICommandHandler<EncerrarAtendimentoCommand, EncerrarAtendimentoResult>
+    : IRequestHandler<EncerrarAtendimentoCommand, EncerrarAtendimentoResult>
 {
-    public async Task<EncerrarAtendimentoResult> HandleAsync(EncerrarAtendimentoCommand command, CancellationToken ct = default)
+    public async Task<EncerrarAtendimentoResult> Handle(EncerrarAtendimentoCommand command, CancellationToken ct = default)
     {
         var senha = await repository.GetAsync(command.SenhaId, ct)
             ?? throw new InvalidOperationException("Senha não encontrada.");

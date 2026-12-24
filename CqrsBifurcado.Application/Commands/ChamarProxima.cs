@@ -1,17 +1,18 @@
 using CqrsBifurcado.Domain;
+using MediatR;
 
 namespace CqrsBifurcado.Application.Commands;
 
-public sealed record ChamarProximaCommand(Guid SetorId, Guid GuicheId) : ICommand<ChamarProximaResult>;
+public sealed record ChamarProximaCommand(Guid SetorId, Guid GuicheId) : IRequest<ChamarProximaResult>;
 
 public sealed record ChamarProximaResult(Guid SenhaId, int Numero, Guid GuicheId);
 
 public sealed class ChamarProximaHandler(
     ISenhaRepository senhas,
     ISetorRepository setores,
-    FilaDeAtendimento fila) : ICommandHandler<ChamarProximaCommand, ChamarProximaResult>
+    FilaDeAtendimento fila) : IRequestHandler<ChamarProximaCommand, ChamarProximaResult>
 {
-    public async Task<ChamarProximaResult> HandleAsync(ChamarProximaCommand command, CancellationToken ct = default)
+    public async Task<ChamarProximaResult> Handle(ChamarProximaCommand command, CancellationToken ct = default)
     {
         var setor = await setores.GetAsync(command.SetorId, ct)
             ?? throw new InvalidOperationException("Setor não encontrado.");

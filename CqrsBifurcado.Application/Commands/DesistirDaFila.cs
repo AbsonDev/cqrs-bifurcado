@@ -1,15 +1,16 @@
 using CqrsBifurcado.Domain;
+using MediatR;
 
 namespace CqrsBifurcado.Application.Commands;
 
-public sealed record DesistirDaFilaCommand(Guid SenhaId) : ICommand<DesistirDaFilaResult>;
+public sealed record DesistirDaFilaCommand(Guid SenhaId) : IRequest<DesistirDaFilaResult>;
 
 public sealed record DesistirDaFilaResult(Guid SenhaId);
 
 public sealed class DesistirDaFilaHandler(ISenhaRepository repository)
-    : ICommandHandler<DesistirDaFilaCommand, DesistirDaFilaResult>
+    : IRequestHandler<DesistirDaFilaCommand, DesistirDaFilaResult>
 {
-    public async Task<DesistirDaFilaResult> HandleAsync(DesistirDaFilaCommand command, CancellationToken ct = default)
+    public async Task<DesistirDaFilaResult> Handle(DesistirDaFilaCommand command, CancellationToken ct = default)
     {
         var senha = await repository.GetAsync(command.SenhaId, ct)
             ?? throw new InvalidOperationException("Senha não encontrada.");

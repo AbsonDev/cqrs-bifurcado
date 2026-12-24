@@ -1,0 +1,17 @@
+# GLOSSARY — BC Atendimento
+
+Contexto único neste repo: **Atendimento** (fila de atendimento). Termos consolidados de `docs/atendimento-design.md`; decisões arquiteturais em `docs/adr/`.
+
+| Termo | Significado |
+|---|---|
+| senha | ticket de atendimento, identidade do cliente na fila |
+| setor | área de atendimento, dono da fila |
+| guichê | ponto de atendimento dentro de um setor |
+| atendente | pessoa que opera o guichê |
+| categoria | Normal ou Preferencial (política de prioridade) |
+| chamada | guichê chama a próxima senha elegível |
+| comparecimento | cliente se apresenta ao guichê após a chamada |
+| desistência | cliente sai da fila antes de ser atendido |
+| transferência | atendimento em curso migra para outro setor (senha vinculada) |
+| painel | projeção pública do estado das filas |
+| MediatR | biblioteca de mediator em processo que roteia commands/queries (ADR 0003) |
