@@ -1,0 +1,26 @@
+@CqrsBifurcado.Api_HostAddress = http://localhost:5108
+
+GET {{CqrsBifurcado.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+POST {{CqrsBifurcado.Api_HostAddress}}/orders
+Content-Type: application/json
+
+{
+  "customer": "Abson",
+  "items": [
+    { "sku": "NOTE-1", "quantity": 2, "unitPrice": 1500 }
+  ]
+}
+
+###
+
+GET {{CqrsBifurcado.Api_HostAddress}}/orders/dashboard
+
+###
+
+GET {{CqrsBifurcado.Api_HostAddress}}/orders?status=Draft
+
+###
