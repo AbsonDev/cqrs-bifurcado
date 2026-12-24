@@ -38,6 +38,8 @@ continua dentro dele; cruzaria fronteiras só num futuro multi-serviço).
 6. Política da fila: preferenciais antes de normais; FIFO por ordem de emissão dentro da categoria.
 7. Guichê só chama senhas do seu próprio setor.
 8. Transferência só de `EmAtendimento`; encerra o atendimento origem e gera senha vinculada no destino.
+9. **Guichê ocupado desde a chamada**: uma senha por guichê no ciclo chamada→atendimento; chama, comparece, atende ou encerra libera; timeout/retorno/cancelamento também liberam. Estado derivado das senhas (`SenhasPorGuiche`), sem fatos extras.
+10. **Limite de transferências**: cadeia de vinculadas com no máximo 2 saltos; terceiro salto (ou ciclo) é regra de negócio (`409`).
 
 ## 5. Ciclo de estados da Senha
 

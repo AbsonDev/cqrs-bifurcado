@@ -18,4 +18,26 @@ public sealed class FilaDeAtendimento(ISenhaRepository senhas)
             .ThenBy(s => s.Numero)
             .FirstOrDefault();
     }
+
+    /// <summary>Saltos de transferência até a raiz da cadeia de vinculadas (replayável).</summary>
+    public async Task<int> ProfundidadeCadeia(Guid senhaId, CancellationToken ct = default)
+    {
+        var profundidade = 0;
+        var atual = senhaId;
+        var visitados = new HashSet<Guid>();
+
+        while (true)
+        {
+            if (!visitados.Add(atual)) break;
+            if (profundidade > 10) break;
+
+            var senha = await senhas.GetAsync(atual, ct);
+            if (senha is null || senha.VinculadaA is null) break;
+
+            atual = senha.VinculadaA.Value;
+            profundidade++;
+        }
+
+        return profundidade;
+    }
 }

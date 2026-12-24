@@ -20,6 +20,10 @@ public sealed class ChamarProximaHandler(
         if (!setor.TemGuicho(command.GuicheId))
             throw new RegraDeNegocioException("Guichê não pertence ao setor.");
 
+        var vivas = await senhas.SenhasPorGuiche(command.GuicheId, ct);
+        if (vivas.Count > 0)
+            throw new RegraDeNegocioException($"Guichê ocupado com a senha {vivas[0].Numero}.");
+
         var senha = await fila.ProximaDaFila(command.SetorId, ct);
         if (senha is null) throw new FilaVaziaException();
 

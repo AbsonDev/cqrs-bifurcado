@@ -6,6 +6,7 @@ public interface ISenhaRepository
     Task SaveAsync(Senha senha, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Senha>> SenhasDoSetor(Guid setorId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Senha>> SenhasEmStatus(SenhaStatus status, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Senha>> SenhasPorGuiche(Guid guicheId, CancellationToken cancellationToken = default);
 }
 
 public interface ISetorRepository

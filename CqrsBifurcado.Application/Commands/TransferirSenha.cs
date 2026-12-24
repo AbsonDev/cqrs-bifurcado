@@ -7,7 +7,7 @@ public sealed record TransferirSenhaCommand(Guid SenhaId, Guid SetorDestino) : I
 
 public sealed record TransferirSenhaResult(Guid NovaSenhaId, int Numero);
 
-public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRepository setores)
+public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRepository setores, FilaDeAtendimento fila)
     : IRequestHandler<TransferirSenhaCommand, TransferirSenhaResult>
 {
     public async Task<TransferirSenhaResult> Handle(TransferirSenhaCommand command, CancellationToken ct = default)
@@ -17,6 +17,10 @@ public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRe
 
         if (await setores.GetAsync(command.SetorDestino, ct) is null)
             throw new InvalidOperationException("Setor destino não encontrado.");
+
+        var profundidade = await fila.ProfundidadeCadeia(senha.Id, ct);
+        if (profundidade + 1 > 2)
+            throw new RegraDeNegocioException("Limite de transferências excedido.");
 
         senha.Transferir(command.SetorDestino);
         var fatos = senha.Changes.ToList();

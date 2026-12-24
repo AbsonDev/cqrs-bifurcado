@@ -74,6 +74,28 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
 
         return Task.FromResult<IReadOnlyList<Senha>>(resultado);
     }
+
+    public Task<IReadOnlyList<Senha>> SenhasPorGuiche(Guid guicheId, CancellationToken cancellationToken = default)
+    {
+        List<Guid> todosOsIds;
+        lock (_indexLock)
+            todosOsIds = _senhasPorSetor.Values.SelectMany(v => v).Distinct().ToList();
+
+        var resultado = new List<Senha>();
+        foreach (var id in todosOsIds)
+        {
+            var stream = store.GetStream(id);
+            if (stream.Count == 0) continue;
+
+            var senha = new Senha();
+            senha.Rehydrate(stream);
+            var viva = senha.Status is SenhaStatus.Chamada or SenhaStatus.EmAtendimento
+                && (senha.GuicheChamada == guicheId || senha.GuicheAtendimento == guicheId);
+            if (viva) resultado.Add(senha);
+        }
+
+        return Task.FromResult<IReadOnlyList<Senha>>(resultado);
+    }
 }
 
 public sealed class EventSourcedSetorRepository(InMemoryEventStore store) : ISetorRepository

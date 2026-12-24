@@ -9,6 +9,7 @@ public sealed class Senha : Aggregate
     public Guid? VinculadaA { get; private set; }
     public SenhaStatus Status { get; private set; }
     public Guid? GuicheChamada { get; private set; }
+    public Guid? GuicheAtendimento { get; private set; }
     public DateTime EmitidaEm { get; private set; }
     public DateTime UltimaChamadaEm { get; private set; }
     public int ReChamadas { get; private set; }
@@ -113,13 +114,15 @@ public sealed class Senha : Aggregate
                 UltimaChamadaEm = c.ChamadaEm;
                 break;
 
-            case AtendimentoIniciado:
+            case AtendimentoIniciado c:
                 Status = SenhaStatus.EmAtendimento;
+                GuicheAtendimento = c.GuicheId;
                 break;
 
             case AtendimentoEncerrado:
                 Status = SenhaStatus.Finalizada;
                 GuicheChamada = null;
+                GuicheAtendimento = null;
                 break;
 
             case SenhaCancelada:
