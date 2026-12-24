@@ -11,7 +11,7 @@ public sealed record AtendimentoIniciado(Guid SenhaId, Guid GuicheId, DateTime I
 
 public sealed record AtendimentoEncerrado(Guid SenhaId, DateTime EncerradoEm) : IDomainEvent;
 
-public sealed record SenhaCancelada(Guid SenhaId, DateTime CanceladaEm) : IDomainEvent;
+public sealed record SenhaCancelada(Guid SenhaId, DateTime CanceladaEm, string Motivo = "") : IDomainEvent;
 
 public sealed record SenhaTransferida(Guid SenhaId, Guid SetorDestino, DateTime TransferidaEm) : IDomainEvent;
 

@@ -7,6 +7,7 @@ public sealed record SenhaRow(Guid SetorId, Prioridade Prioridade, int Numero, S
 {
     public bool SlaAlertado { get; init; }
     public Guid? GuicheChamada { get; init; }
+    public string Motivo { get; init; } = "";
 }
 
 public sealed record SetorRow(string Nome, int Guiches, IReadOnlyList<string> Codigos, IReadOnlyDictionary<Guid, string> GuicheCodigos);
@@ -47,7 +48,7 @@ public sealed class SenhaReadModel(IFilaDeAtendimento fila) : IPainelReadModel
 
                 case SenhaCancelada c:
                     if (_senhas.TryGetValue(c.SenhaId, out var cancelada))
-                        _senhas[c.SenhaId] = cancelada with { Status = SenhaStatus.Cancelada, GuicheChamada = null };
+                        _senhas[c.SenhaId] = cancelada with { Status = SenhaStatus.Cancelada, GuicheChamada = null, Motivo = c.Motivo };
                     break;
 
                 case SetorCriado c:

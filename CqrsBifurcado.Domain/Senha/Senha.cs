@@ -63,7 +63,7 @@ public sealed class Senha : Aggregate, ISenhaOrdenavel
         if (Status is not (SenhaStatus.NaFila or SenhaStatus.Chamada))
             throw new RegraDeNegocioException($"Senha {Numero} não pode desistir agora.");
 
-        Emit(new SenhaCancelada(Id, DateTime.UtcNow));
+        Emit(new SenhaCancelada(Id, DateTime.UtcNow, Motivo: "Desistencia"));
     }
 
     public const int CiclosMaximosRechamadas = 2;
@@ -77,7 +77,7 @@ public sealed class Senha : Aggregate, ISenhaOrdenavel
         var proximoCiclo = ReChamadas + 1;
         if (proximoCiclo > CiclosMaximosRechamadas)
         {
-            Emit(new SenhaCancelada(Id, agora));
+            Emit(new SenhaCancelada(Id, agora, Motivo: "TimeoutAutoCancel"));
             return;
         }
 
