@@ -8,6 +8,12 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
     private readonly Dictionary<Guid, List<Guid>> _senhasPorSetor = new();
     private readonly object _indexLock = new();
 
+    // índices de varredura (fix OCR r8 #1): guichê vivo -> ids; status -> ids
+    private readonly Dictionary<Guid, List<Guid>> _vivasPorGuiche = new();
+    private readonly Dictionary<SenhaStatus, List<Guid>> _idsPorStatus = new();
+    private readonly Dictionary<Guid, Guid?> _bucketGuicheAtual = new();
+    private readonly Dictionary<Guid, SenhaStatus> _bucketStatusAtual = new();
+
     private void Indexar(Guid setorId, Guid senhaId)
     {
         lock (_indexLock)
@@ -32,7 +38,41 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
     {
         await store.AppendAsync(senha.Id, senha.Changes.ToList(), cancellationToken);
         Indexar(senha.SetorId, senha.Id);
+        ReindexarViva(senha);
         senha.ClearChanges();
+    }
+
+    private void ReindexarViva(Senha senha)
+    {
+        lock (_indexLock)
+        {
+            var guicheVivo = senha.Status is SenhaStatus.Chamada or SenhaStatus.EmAtendimento
+                ? senha.GuicheChamada ?? senha.GuicheAtendimento
+                : null;
+
+            if (_bucketGuicheAtual.TryGetValue(senha.Id, out var antigo) && antigo.HasValue
+                && _vivasPorGuiche.TryGetValue(antigo.Value, out var listaAntiga))
+                listaAntiga.Remove(senha.Id);
+
+            if (guicheVivo.HasValue)
+            {
+                if (!_vivasPorGuiche.TryGetValue(guicheVivo.Value, out var lista))
+                    _vivasPorGuiche[guicheVivo.Value] = lista = new List<Guid>();
+                if (!lista.Contains(senha.Id)) lista.Add(senha.Id);
+            }
+
+            _bucketGuicheAtual[senha.Id] = guicheVivo;
+
+            if (_bucketStatusAtual.TryGetValue(senha.Id, out var statusAntigo)
+                && _idsPorStatus.TryGetValue(statusAntigo, out var listaStatusAntiga))
+                listaStatusAntiga.Remove(senha.Id);
+
+            if (!_idsPorStatus.TryGetValue(senha.Status, out var listaStatus))
+                _idsPorStatus[senha.Status] = listaStatus = new List<Guid>();
+            if (!listaStatus.Contains(senha.Id)) listaStatus.Add(senha.Id);
+
+            _bucketStatusAtual[senha.Id] = senha.Status;
+        }
     }
 
     public Task<IReadOnlyList<Senha>> SenhasDoSetor(Guid setorId, CancellationToken cancellationToken = default)
@@ -57,12 +97,14 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
 
     public Task<IReadOnlyList<Senha>> SenhasEmStatus(SenhaStatus status, CancellationToken cancellationToken = default)
     {
-        List<Guid> todosOsIds;
+        List<Guid> candidatos;
         lock (_indexLock)
-            todosOsIds = _senhasPorSetor.Values.SelectMany(v => v).Distinct().ToList();
+            candidatos = _idsPorStatus.TryGetValue(status, out var lista)
+                ? lista.ToList()
+                : new List<Guid>();
 
         var resultado = new List<Senha>();
-        foreach (var id in todosOsIds)
+        foreach (var id in candidatos)
         {
             var stream = store.GetStream(id);
             if (stream.Count == 0) continue;
@@ -77,12 +119,14 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
 
     public Task<IReadOnlyList<Senha>> SenhasPorGuiche(Guid guicheId, CancellationToken cancellationToken = default)
     {
-        List<Guid> todosOsIds;
+        List<Guid> candidatos;
         lock (_indexLock)
-            todosOsIds = _senhasPorSetor.Values.SelectMany(v => v).Distinct().ToList();
+            candidatos = _vivasPorGuiche.TryGetValue(guicheId, out var lista)
+                ? lista.ToList()
+                : new List<Guid>();
 
         var resultado = new List<Senha>();
-        foreach (var id in todosOsIds)
+        foreach (var id in candidatos)
         {
             var stream = store.GetStream(id);
             if (stream.Count == 0) continue;
