@@ -10,11 +10,10 @@ public sealed record CreateOrderResult(Guid OrderId, decimal Total);
 
 /// <summary>
 /// Application Service (caso de uso): coordena, não decide regra de negócio.
-/// Traduz o payload da borda para Value Objects do domínio e publica o evento.
+/// O aggregate emite o evento; o repositório event-sourced persiste os fatos.
 /// </summary>
-public sealed class CreateOrderHandler(
-    IOrderRepository repository,
-    IOrderProjection projection) : ICommandHandler<CreateOrderCommand, CreateOrderResult>
+public sealed class CreateOrderHandler(IOrderRepository repository)
+    : ICommandHandler<CreateOrderCommand, CreateOrderResult>
 {
     public async Task<CreateOrderResult> HandleAsync(CreateOrderCommand command, CancellationToken ct = default)
     {
@@ -24,11 +23,9 @@ public sealed class CreateOrderHandler(
             .Select(i => new OrderItem(i.Sku, i.Quantity, i.UnitPrice))
             .ToList();
 
-        var order = Order.Create(customer, items); // invariantes dentro do aggregate
+        var order = Order.Create(customer, items); // invariantes + evento dentro do aggregate
 
         await repository.SaveAsync(order, ct);
-        await projection.ProjectCreatedAsync(
-            new OrderCreatedEvent(order.Id, order.Customer.Value, order.Total, order.Status, order.Items.ToList(), order.CreatedAt), ct);
 
         return new CreateOrderResult(order.Id, order.Total);
     }

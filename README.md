@@ -61,6 +61,17 @@ Quando um command executa, o application service publica um **evento de domínio
 - **Infrastructure** — implementa o repositório em memória e a projeção `OrderReadModelProjection`, que consome os eventos de domínio e denormaliza o modelo de leitura.
 - **Api** — endpoints finos que delegam aos dispatchers; composition root (registro de DI) só aqui.
 
+## Event Sourcing no exemplo
+
+O event store append-only (`InMemoryEventStore`) virou **a fonte da verdade do lado da escrita**:
+
+- o aggregate emite fatos (`Order.Create` emite `OrderCreatedEvent`, `Order.Cancel()` emite `OrderCancelledEvent`) em vez de só mudar propriedades;
+- o repositório (`EventSourcedOrderRepository`) **reidrata o aggregate por replay do histórico** (`Rehydrate`) e "salvar" é anexar os fatos novos;
+- o modelo de leitura é uma **projeção inscrita nos fatos** (`OrderReadModelProjection` como `IEventSubscriber`): se inscreve no event store e denormaliza conforme os eventos chegam — por isso os handlers de command não chamam mais a projeção diretamente;
+- bônus do padrão: auditoria natural (todo fato ficou gravado), replay pra debugging/temporal queries e rebuild do read model do zero.
+
+Numa aplicação real: event store num banco de verdade (ou broker), snapshots pra não replayar o histórico inteiro sempre, e versão/stream por aggregate id. Aqui é memória pra manter o exemplo enxuto.
+
 ## Testando com curl
 
 ```bash

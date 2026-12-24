@@ -10,10 +10,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddCqrs(typeof(CreateOrderHandler).Assembly);
-builder.Services.AddSingleton<IOrderRepository, InMemoryOrderStore>();
 builder.Services.AddSingleton<OrderReadModelProjection>();
 builder.Services.AddSingleton<IOrderReadModel>(sp => sp.GetRequiredService<OrderReadModelProjection>());
-builder.Services.AddSingleton<IOrderProjection>(sp => sp.GetRequiredService<OrderReadModelProjection>());
+builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<OrderReadModelProjection>());
+builder.Services.AddSingleton<InMemoryEventStore>();
+builder.Services.AddSingleton<IOrderRepository, EventSourcedOrderRepository>();
 
 var app = builder.Build();
 
