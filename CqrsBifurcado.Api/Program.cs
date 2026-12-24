@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using CqrsBifurcado.Api.Behaviors;
 using CqrsBifurcado.Api.Jobs;
 using CqrsBifurcado.Application;
@@ -33,7 +34,10 @@ builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<Senh
 builder.Services.AddSingleton<InMemoryEventStore>();
 builder.Services.AddSingleton<ISenhaRepository, EventSourcedSenhaRepository>();
 builder.Services.AddSingleton<ISetorRepository, EventSourcedSetorRepository>();
-builder.Services.AddSingleton<FilaDeAtendimento>();
+builder.Services.AddSingleton<FilaDeAtendimento>(sp =>
+    new FilaDeAtendimento(
+        sp.GetRequiredService<ISenhaRepository>(),
+        sp.GetRequiredService<IOptions<FilaOptions>>().Value.CategoriaOrdem));
 builder.Services.AddSingleton<AtendenteReadModel>();
 builder.Services.AddSingleton<IAtendenteReadModel>(sp => sp.GetRequiredService<AtendenteReadModel>());
 builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<AtendenteReadModel>());

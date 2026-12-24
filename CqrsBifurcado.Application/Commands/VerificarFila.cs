@@ -30,9 +30,9 @@ public sealed class VerificarFilaHandler(
         var naFila = await repository.SenhasEmStatus(SenhaStatus.NaFila, ct);
         foreach (var senha in naFila)
         {
-            var sla = senha.Categoria == Categoria.Preferencial
-                ? opts.SlaPreferencialSegundos
-                : opts.SlaNormalSegundos;
+            var sla = opts.SlaPorCategoria.TryGetValue(senha.Categoria.ToString(), out var teto)
+                ? teto
+                : 900;
 
             senha.VerificarSla(agora, TimeSpan.FromSeconds(sla));
             if (senha.Changes.Count > 0)
