@@ -8,7 +8,7 @@ namespace CqrsBifurcado.Api.Behaviors;
 /// (ADR 0003, emenda). Comportamento compartilhado via static: uma instância
 /// por tipo fechado, um semáforo só.
 /// </summary>
-public sealed class GateBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
+public sealed class GateBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>, IDisposable
     where TRequest : IRequest<TResponse>
 {
     private static readonly SemaphoreSlim _gate = new(1, 1);
@@ -24,5 +24,13 @@ public sealed class GateBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         {
             _gate.Release();
         }
+    }
+
+    private static int _disposed;
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            _gate.Dispose();
     }
 }
