@@ -8,6 +8,9 @@ using CqrsBifurcado.Domain;
 using CqrsBifurcado.Evento.EsperaVirtual.Application.Commands;
 using CqrsBifurcado.Evento.EsperaVirtual.Domain;
 using CqrsBifurcado.Evento.EsperaVirtual.Infrastructure;
+using CqrsBifurcado.Evento.OperacaoPortaria.Application.Commands;
+using CqrsBifurcado.Evento.OperacaoPortaria.Domain;
+using CqrsBifurcado.Evento.OperacaoPortaria.Infrastructure;
 using CqrsBifurcado.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,6 +20,7 @@ builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(CriarEsperaHandler).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(AbrirPortariaHandler).Assembly);
     cfg.AddOpenBehavior(typeof(GateBehavior<,>));
 });
 builder.Services.AddSingleton<SenhaReadModel>();
@@ -32,6 +36,8 @@ builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<Aten
 builder.Services.AddSingleton<IAtendenteRepository, EventSourcedAtendenteRepository>();
 builder.Services.AddSingleton<InMemoryEsperaStore>();
 builder.Services.AddSingleton<IEsperaRepository, EventSourcedEsperaRepository>();
+builder.Services.AddSingleton<InMemoryPortariaStore>();
+builder.Services.AddSingleton<IPortariaRepository, EventSourcedPortariaRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -305,6 +311,104 @@ app.MapPost("/espera-virtual/lotes/{loteId:guid}/checkout", async (Guid loteId, 
     }
 });
 
+app.MapPost("/portaria/salas", async (AbrirPortariaCommand command, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(command);
+        return Results.Created($"/portaria/salas/{result.SalaId}", result);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/portaria/salas/{salaId:guid}/entrada", async (Guid salaId, IngressoBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new RegistrarEntradaCommand(salaId, body.IngressoId));
+        return Results.Ok(result);
+    }
+    catch (RegraPortariaException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/portaria/salas/{salaId:guid}/saida", async (Guid salaId, IngressoBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new RegistrarSaidaCommand(salaId, body.IngressoId));
+        return Results.Ok(result);
+    }
+    catch (RegraPortariaException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/portaria/salas/{salaId:guid}/reentrada", async (Guid salaId, ReentradaBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new RegistrarReentradaCommand(salaId, body.IngressoId, body.SeloSetor));
+        return Results.Ok(result);
+    }
+    catch (RegraPortariaException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/portaria/salas/{salaId:guid}/lotes/liberar", async (Guid salaId, LoteBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new LiberarLoteEntradaCommand(salaId, body.Lote));
+        return Results.Ok(result);
+    }
+    catch (RegraPortariaException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/portaria/salas/{salaId:guid}/lotes/encerrar", async (Guid salaId, LoteBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new EncerrarLoteEntradaCommand(salaId, body.Lote));
+        return Results.Ok(result);
+    }
+    catch (RegraPortariaException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 // ─── QUERIES ────────────────────────────────────────────────────────
 
 app.MapGet("/setores", async (IMediator mediator) =>
@@ -333,3 +437,6 @@ public record TransferirBody(Guid SetorDestino);
 public record AlocarBody(Guid GuicheId);
 public record EscalarBody(Turno Turno);
 public record EntrarBody(string Email);
+public record IngressoBody(Guid IngressoId);
+public record ReentradaBody(Guid IngressoId, string SeloSetor);
+public record LoteBody(int Lote);
