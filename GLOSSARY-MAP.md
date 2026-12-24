@@ -9,4 +9,4 @@ Repo multi-contexto. Um GLOSSARY.md por contexto; decisões system-wide em `docs
 | OperacaoPortaria | vertical Evento | entrada física por release de capacidade |
 | Credenciamento | vertical Evento | lista fechada por pass/convite |
 
-Verticais confirmadas no grill: banco, saúde, varejo, suporte, evento — um BC por vertical (Q2), BD por contexto (Q4), evento primeiro na ordem de implementação (Q5).
+Decisão revisada (rollback do BC Banco): banco/varejo compartilham linguagem e invariantes de fila de balcão — **um engine só, política parametrizável**; BC novo só com divergência real de invariante (ex.: saúde, triagem inverte FIFO).
