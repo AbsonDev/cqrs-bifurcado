@@ -21,13 +21,24 @@ public sealed class FilaJob(IServiceScopeFactory factory, ILogger<FilaJob> logge
                     var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
                     await mediator.Send(new VerificarFilaCommand(), stoppingToken);
                 }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
                 catch (Exception ex)
                 {
                     logger.LogWarning(ex, "Varredura da fila falhou no tenant " + tenant);
                 }
             }
 
-            await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
         }
     }
 }
