@@ -56,7 +56,6 @@ classDiagram
         +Guiches
         +Criar() Setor
         +TemGuicho(id) bool
-        +CodigoDoGuicho(id) string?
     }
     class Guiche {
         +Guid Id
@@ -111,7 +110,7 @@ classDiagram
         +Atender(agora)
     }
     class AgendamentoStatus {
-        <<enum>> Marcado, Confirmado, Cancelado, NoShow, Atendido
+        <<enum>> Marcado, Cancelado, NoShow, Atendido
     }
 ```
 

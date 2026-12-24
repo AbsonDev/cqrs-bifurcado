@@ -26,9 +26,6 @@ public sealed class Setor : Aggregate
 
     public bool TemGuicho(Guid guicheId) => _guiches.Any(g => g.Id == guicheId);
 
-    public string? CodigoDoGuicho(Guid guicheId)
-        => _guiches.FirstOrDefault(g => g.Id == guicheId)?.Codigo;
-
     protected override void Apply(IDomainEvent e)
     {
         if (e is SetorCriado c)

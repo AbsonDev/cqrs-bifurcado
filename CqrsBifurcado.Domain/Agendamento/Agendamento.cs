@@ -41,7 +41,7 @@ public sealed class Agendamento : Aggregate
         if (!servicoAtivo)
             throw new RegraDeNegocioException("Serviço desativado ou inexistente.");
 
-        if (Status is not (AgendamentoStatus.Marcado or AgendamentoStatus.Confirmado))
+        if (Status is not AgendamentoStatus.Marcado)
             throw new RegraDeNegocioException("Agendamento não pode ser atendido.");
 
         Emit(new AgendamentoAtendido(Id, agora));

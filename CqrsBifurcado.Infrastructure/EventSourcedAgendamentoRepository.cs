@@ -13,7 +13,7 @@ public sealed class EventSourcedAgendamentoRepository(InMemoryEventStore store, 
     {
         lock (_bucketLock)
         {
-            var ativo = ag.Status is AgendamentoStatus.Marcado or AgendamentoStatus.Confirmado;
+            var ativo = ag.Status is AgendamentoStatus.Marcado;
             var chaveAtual = _tenant + "|" + ag.Id;
             if (_bucketUnidadeAtual.TryGetValue(chaveAtual, out var unidadeAntiga)
                 && _ativosPorUnidade.TryGetValue(_tenant + "|" + unidadeAntiga, out var listaAntiga))
@@ -66,7 +66,7 @@ public sealed class EventSourcedAgendamentoRepository(InMemoryEventStore store, 
             ag.Rehydrate(stream);
             if (ag.UnidadeId != unidadeId) continue;
             if (ag.DataHora.Date != hora.Date || ag.DataHora.Hour != hora.Hour) continue;
-            if (ag.Status is AgendamentoStatus.Marcado or AgendamentoStatus.Confirmado) ativos++;
+            if (ag.Status is AgendamentoStatus.Marcado) ativos++;
         }
         return Task.FromResult(ativos);
     }
@@ -87,7 +87,7 @@ public sealed class EventSourcedAgendamentoRepository(InMemoryEventStore store, 
             var ag = new Agendamento();
             ag.Rehydrate(stream);
             if (ag.UnidadeId != unidadeId) continue;
-            if (ag.Status is not (AgendamentoStatus.Marcado or AgendamentoStatus.Confirmado)) continue;
+            if (ag.Status is not AgendamentoStatus.Marcado) continue;
             if (ag.DataHora < agora - janela || ag.DataHora > agora + janela) continue;
             resultado.Add(ag);
         }

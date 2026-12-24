@@ -12,7 +12,7 @@ public sealed class ListarServicosHandler(IServicoRepository servicos)
 {
     public async Task<IReadOnlyList<ServicoDto>> Handle(ListarServicosQuery query, CancellationToken ct = default)
     {
-        var lista = await servicos.ListarDoTenant(null, ct);
+        var lista = await servicos.ListarDoTenant(ct);
         return lista
             .Select(s => new ServicoDto(s.Id, s.UnidadeId, s.Nome, s.DuracaoMinutos, s.Especialidade, s.Sala, s.Categoria, s.Ativo))
             .ToList();

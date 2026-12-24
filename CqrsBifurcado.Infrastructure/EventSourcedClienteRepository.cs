@@ -22,19 +22,4 @@ public sealed class EventSourcedClienteRepository(InMemoryEventStore store, ITen
         cliente.ClearChanges();
         return Task.CompletedTask;
     }
-
-    public Task<IReadOnlyList<Cliente>> ListarDoTenant(CancellationToken cancellationToken = default)
-    {
-        var resultado = new List<Cliente>();
-        foreach (var id in store.StreamIdsDoTenant(_tenant))
-        {
-            var stream = store.GetStream(_tenant, id);
-            if (stream.Count == 0 || stream[0] is not ClienteCadastrado) continue;
-
-            var cliente = new Cliente();
-            cliente.Rehydrate(stream);
-            resultado.Add(cliente);
-        }
-        return Task.FromResult<IReadOnlyList<Cliente>>(resultado);
-    }
 }

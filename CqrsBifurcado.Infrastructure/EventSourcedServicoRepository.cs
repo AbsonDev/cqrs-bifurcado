@@ -23,7 +23,7 @@ public sealed class EventSourcedServicoRepository(InMemoryEventStore store, ITen
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<Servico>> ListarDoTenant(Guid? unidadeId, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Servico>> ListarDoTenant(CancellationToken cancellationToken = default)
     {
         var resultado = new List<Servico>();
         foreach (var id in store.StreamIdsDoTenant(_tenant))
@@ -32,7 +32,7 @@ public sealed class EventSourcedServicoRepository(InMemoryEventStore store, ITen
             if (stream.Count == 0 || stream[0] is not ServicoCadastrado) continue;
             var servico = new Servico();
             servico.Rehydrate(stream);
-            if (unidadeId is null || servico.UnidadeId == unidadeId) resultado.Add(servico);
+            resultado.Add(servico);
         }
         return Task.FromResult<IReadOnlyList<Servico>>(resultado);
     }

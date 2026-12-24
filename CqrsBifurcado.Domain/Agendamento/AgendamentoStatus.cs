@@ -1,3 +1,3 @@
 namespace CqrsBifurcado.Domain;
 
-public enum AgendamentoStatus { Marcado, Confirmado, Cancelado, NoShow, Atendido }
+public enum AgendamentoStatus { Marcado, Cancelado, NoShow, Atendido }
