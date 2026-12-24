@@ -735,14 +735,14 @@ app.MapPost("/servicos", async (CadastrarServicoCommand command, IMediator media
 app.MapGet("/servicos", async (IServicoRepository servicos) =>
 {
     var lista = await servicos.ListarDoTenant(null);
-    return Results.Ok(lista.Select(s => new { s.Id, s.UnidadeId, s.Nome, s.DuracaoMinutos }));
+    return Results.Ok(lista.Select(s => new { s.Id, s.UnidadeId, s.Nome, s.DuracaoMinutos, s.Especialidade, s.Sala, s.Categoria, s.Ativo }));
 });
 
 app.MapPut("/servicos/{servicoId:guid}", async (Guid servicoId, EditarServicoBody body, IMediator mediator) =>
 {
     try
     {
-        var result = await mediator.Send(new EditarServicoCommand(servicoId, body.Nome, body.DuracaoMinutos, body.Especialidade, body.Sala));
+        var result = await mediator.Send(new EditarServicoCommand(servicoId, body.Nome, body.DuracaoMinutos, body.Especialidade, body.Sala, body.Categoria));
         return Results.Ok(result);
     }
     catch (RegraDeNegocioException ex)
@@ -812,7 +812,7 @@ public record TransferirBody(Guid SetorDestino);
 public record AlocarBody(Guid GuicheId);
 public record EscalarBody(Turno Turno);
 public record AuthBody(string Email, string Password);
-public record EditarServicoBody(string Nome, int DuracaoMinutos, string? Especialidade, string? Sala);
+public record EditarServicoBody(string Nome, int DuracaoMinutos, string? Especialidade, string? Sala, string? Categoria);
 public record EmpresaBody(string Nome, string? Cnpj, string Logradouro, string Numero, string Cidade, string Uf, string Cep);
 public record UnidadeBody(string Nome, string Logradouro, string Numero, string Cidade, string Uf, string Cep);
 public record ChangeBody(string Atual, string Nova);
