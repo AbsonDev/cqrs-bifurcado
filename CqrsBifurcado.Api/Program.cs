@@ -1,5 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using CqrsBifurcado.Api;
 using CqrsBifurcado.Api.Behaviors;
@@ -18,7 +24,29 @@ builder.Services.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase("auth"));
 builder.Services.AddIdentity<AppUser, IdentityRole>(o => o.SignIn.RequireConfirmedAccount = false)
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(o =>
+{
+    o.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+builder.Services.AddAuthentication(o =>
+{
+    o.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+    o.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    o.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+}).AddJwtBearer(o =>
+    {
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
+                builder.Configuration["Jwt:Key"] ?? "demo-super-secret-key-at-least-32-chars!!"))
+        };
+    });
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly);
@@ -90,6 +118,13 @@ using (var initScope = app.Services.CreateScope())
 {
     var db = initScope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.EnsureCreated();
+
+    var roleManager = initScope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    foreach (var tenant in new[] { "default", "acme" })
+    {
+        foreach (var role in new[] { "Admin", "Operador" })
+            await roleManager.CreateAsync(new IdentityRole($"{role}@{tenant}"));
+    }
 }
 
 app.Use(async (context, next) =>
@@ -103,6 +138,24 @@ app.Use(async (context, next) =>
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.Use(async (context, next) =>
+{
+    var endpoint = context.GetEndpoint();
+    var allowAnon = endpoint?.Metadata.GetMetadata<IAllowAnonymous>() is not null;
+    if (!allowAnon && context.User.Identity?.IsAuthenticated == true)
+    {
+        var tokenTenant = context.User.FindFirst("tenant")?.Value;
+        var headerTenant = context.Request.Headers["X-Tenant"].FirstOrDefault() ?? "default";
+        if (tokenTenant != headerTenant)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { error = "Tenant do token diverge do header." });
+            return;
+        }
+    }
+    await next();
+});
 
 // ─── COMMANDS ──────────────────────────────────────────────────────
 
@@ -316,17 +369,37 @@ app.MapPost("/auth/register", async (AuthBody body, UserManager<AppUser> userMan
     if (!result.Succeeded)
         return Results.BadRequest(result.Errors.Select(e => e.Description));
 
-    return Results.Ok(new { user.Id, tenant.TenantId });
-});
+    if (result.Succeeded)
+        await userManager.AddToRoleAsync(user, $"Operador@{tenant.TenantId}");
 
-app.MapPost("/auth/login", async (AuthBody body, SignInManager<AppUser> signInManager) =>
+    return Results.Ok(new { user.Id, tenant.TenantId });
+}).AllowAnonymous();
+
+app.MapPost("/auth/login", async (AuthBody body, UserManager<AppUser> userManager) =>
 {
-    var result = await signInManager.PasswordSignInAsync(body.Email, body.Password, isPersistent: false, lockoutOnFailure: false);
-    if (!result.Succeeded)
+    var user = await userManager.FindByEmailAsync(body.Email);
+    if (user is null || !await userManager.CheckPasswordAsync(user, body.Password))
         return Results.Unauthorized();
 
-    return Results.Ok(new { ok = true });
-});
+    var claims = new List<Claim>
+    {
+        new(ClaimTypes.NameIdentifier, user.Id),
+        new(ClaimTypes.Email, user.Email!),
+        new("tenant", user.TenantId)
+    };
+    foreach (var role in await userManager.GetRolesAsync(user))
+        claims.Add(new(ClaimTypes.Role, role));
+
+    var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
+        builder.Configuration["Jwt:Key"] ?? "demo-super-secret-key-at-least-32-chars!!"));
+    var token = new JwtSecurityToken(
+        expires: DateTime.UtcNow.AddHours(1),
+        signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
+        claims: claims);
+    var escrita = new JwtSecurityTokenHandler().WriteToken(token);
+
+    return Results.Ok(new { token = escrita });
+}).AllowAnonymous();
 
 app.Run();
 
