@@ -14,3 +14,7 @@ public sealed record AtendimentoEncerrado(Guid SenhaId, DateTime EncerradoEm) : 
 public sealed record SenhaCancelada(Guid SenhaId, DateTime CanceladaEm) : IDomainEvent;
 
 public sealed record SenhaTransferida(Guid SenhaId, Guid SetorDestino, DateTime TransferidaEm) : IDomainEvent;
+
+public sealed record SenhaRetornouAFila(Guid SenhaId, DateTime RetornouEm) : IDomainEvent;
+
+public sealed record AlertaSlaEstourado(Guid SenhaId, Guid SetorId, Categoria Categoria, DateTime AlertadoEm) : IDomainEvent;

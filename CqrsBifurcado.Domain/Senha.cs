@@ -10,6 +10,9 @@ public sealed class Senha : Aggregate
     public SenhaStatus Status { get; private set; }
     public Guid? GuicheChamada { get; private set; }
     public DateTime EmitidaEm { get; private set; }
+    public DateTime UltimaChamadaEm { get; private set; }
+    public int ReChamadas { get; private set; }
+    public bool SlaAlertado { get; private set; }
 
     public static Senha Emitir(Guid setorId, Categoria categoria, int numero, Guid? vinculadaA = null)
     {
@@ -62,6 +65,34 @@ public sealed class Senha : Aggregate
         Emit(new SenhaCancelada(Id, DateTime.UtcNow));
     }
 
+    public const int CiclosMaximosRechamadas = 2;
+
+    /// <summary>Timeout de chamada: sem comparecimento, volta pra fila (até o limite de ciclos).</summary>
+    public void VerificarTimeout(DateTime agora, TimeSpan limite)
+    {
+        if (Status != SenhaStatus.Chamada) return;
+        if (agora - UltimaChamadaEm <= limite) return;
+
+        var proximoCiclo = ReChamadas + 1;
+        if (proximoCiclo > CiclosMaximosRechamadas)
+        {
+            Emit(new SenhaCancelada(Id, agora));
+            return;
+        }
+
+        Emit(new SenhaRetornouAFila(Id, agora));
+    }
+
+    /// <summary>SLA de espera: alerta único enquanto a senha espera além do teto da categoria.</summary>
+    public void VerificarSla(DateTime agora, TimeSpan sla)
+    {
+        if (Status != SenhaStatus.NaFila) return;
+        if (SlaAlertado) return;
+        if (agora - EmitidaEm <= sla) return;
+
+        Emit(new AlertaSlaEstourado(Id, SetorId, Categoria, agora));
+    }
+
     protected override void Apply(IDomainEvent e)
     {
         switch (e)
@@ -79,6 +110,7 @@ public sealed class Senha : Aggregate
             case SenhaChamada c:
                 Status = SenhaStatus.Chamada;
                 GuicheChamada = c.GuicheId;
+                UltimaChamadaEm = c.ChamadaEm;
                 break;
 
             case AtendimentoIniciado:
@@ -93,6 +125,16 @@ public sealed class Senha : Aggregate
             case SenhaCancelada:
                 Status = SenhaStatus.Cancelada;
                 GuicheChamada = null;
+                break;
+
+            case SenhaRetornouAFila:
+                Status = SenhaStatus.NaFila;
+                GuicheChamada = null;
+                ReChamadas++;
+                break;
+
+            case AlertaSlaEstourado:
+                SlaAlertado = true;
                 break;
         }
     }

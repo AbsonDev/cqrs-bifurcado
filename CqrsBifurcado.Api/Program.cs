@@ -1,4 +1,5 @@
 using CqrsBifurcado.Api.Behaviors;
+using CqrsBifurcado.Api.Jobs;
 using CqrsBifurcado.Application;
 using MediatR;
 using CqrsBifurcado.Application.Commands;
@@ -21,6 +22,8 @@ builder.Services.AddSingleton<InMemoryEventStore>();
 builder.Services.AddSingleton<ISenhaRepository, EventSourcedSenhaRepository>();
 builder.Services.AddSingleton<ISetorRepository, EventSourcedSetorRepository>();
 builder.Services.AddSingleton<FilaDeAtendimento>();
+builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
+builder.Services.AddHostedService<FilaJob>();
 
 var app = builder.Build();
 

@@ -3,7 +3,10 @@ using CqrsBifurcado.Domain;
 
 namespace CqrsBifurcado.Infrastructure;
 
-public sealed record SenhaRow(Guid SetorId, Categoria Categoria, int Numero, SenhaStatus Status, DateTime EmitidaEm);
+public sealed record SenhaRow(Guid SetorId, Categoria Categoria, int Numero, SenhaStatus Status, DateTime EmitidaEm)
+{
+    public bool SlaAlertado { get; init; }
+}
 
 public sealed record SetorRow(string Nome, int Guiches);
 
@@ -49,6 +52,16 @@ public sealed class SenhaReadModel : IPainelReadModel, IEventSubscriber
                     case SetorCriado c:
                         _setores[c.SetorId] = new SetorRow(c.Nome, c.Guiches.Count);
                         break;
+
+                    case SenhaRetornouAFila c:
+                        if (_senhas.TryGetValue(c.SenhaId, out var retornada))
+                            _senhas[c.SenhaId] = retornada with { Status = SenhaStatus.NaFila };
+                        break;
+
+                    case AlertaSlaEstourado c:
+                        if (_senhas.TryGetValue(c.SenhaId, out var alertada))
+                            _senhas[c.SenhaId] = alertada with { SlaAlertado = true };
+                        break;
                 }
             }
 
@@ -66,7 +79,7 @@ public sealed class SenhaReadModel : IPainelReadModel, IEventSubscriber
             .OrderBy(s => s.Categoria == Categoria.Preferencial ? 0 : 1)
             .ThenBy(s => s.EmitidaEm)
             .ThenBy(s => s.Numero)
-            .Select(s => new SenhaPainelDto(s.Numero, s.Categoria.ToString(), s.Status.ToString()))
+            .Select(s => new SenhaPainelDto(s.Numero, s.Categoria.ToString(), s.Status.ToString(), s.SlaAlertado))
             .ToList();
 
         return new PainelDto(setorId, daFila.Count, daFila);

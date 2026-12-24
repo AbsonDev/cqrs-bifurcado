@@ -26,11 +26,10 @@ public sealed class GateBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         }
     }
 
-    private static int _disposed;
-
+    // O semáforo é estático e vive a vida do processo; o container descarta
+    // behaviors por request, então dispose real aqui destruiria o gate na
+    // primeira requisição. O OS reclaim no exit; Dispose é no-op intencional.
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0)
-            _gate.Dispose();
     }
 }

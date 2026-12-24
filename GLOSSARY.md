@@ -14,4 +14,8 @@ Contexto único neste repo: **Atendimento** (fila de atendimento). Termos consol
 | desistência | cliente sai da fila antes de ser atendido |
 | transferência | atendimento em curso migra para outro setor (senha vinculada) |
 | painel | projeção pública do estado das filas |
+| timeout de chamada | sem comparecimento no prazo, senha volta à fila (ADR 0004) |
+| SLA de espera | teto por categoria; estouro emite `AlertaSlaEstourado` |
+| `SenhaRetornouAFila` | fato: senha voltou à fila após timeout |
+| `AlertaSlaEstourado` | fato: SLA de espera estourado |
 | MediatR | biblioteca de mediator em processo que roteia commands/queries (ADR 0003) |
