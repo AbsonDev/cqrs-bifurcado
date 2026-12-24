@@ -44,7 +44,7 @@ builder.Services.AddAuthentication(o =>
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
-                builder.Configuration["Jwt:Key"] ?? "demo-super-secret-key-at-least-32-chars!!"))
+                ObterChaveJwt(builder.Configuration)))
         };
     });
 builder.Services.AddMediatR(cfg =>
@@ -122,7 +122,7 @@ using (var initScope = app.Services.CreateScope())
     var roleManager = initScope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     foreach (var tenant in new[] { "default", "acme" })
     {
-        foreach (var role in new[] { "Admin", "Operador" })
+        foreach (var role in new[] { "Admin", "Operador", "LeitorPainel" })
             await roleManager.CreateAsync(new IdentityRole($"{role}@{tenant}"));
     }
 }
@@ -151,6 +151,29 @@ app.Use(async (context, next) =>
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsJsonAsync(new { error = "Tenant do token diverge do header." });
+            return;
+        }
+
+        var roles = context.User.Claims
+            .Where(c => c.Type == ClaimTypes.Role)
+            .Select(c => c.Value)
+            .ToList();
+        var roleTenant = (string prefix) => roles.Contains($"{prefix}@{headerTenant}");
+
+        var pedeAdmin = context.Request.Path.StartsWithSegments("/atendentes");
+        var pedeOperador = context.Request.Path.StartsWithSegments("/senhas")
+            || context.Request.Path.StartsWithSegments("/guiches");
+
+        if (pedeAdmin && !roleTenant("Admin"))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { error = "Acesso admin do tenant requerido." });
+            return;
+        }
+        if (pedeOperador && !roleTenant("Admin") && !roleTenant("Operador"))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { error = "Acesso operador do tenant requerido." });
             return;
         }
     }
@@ -348,7 +371,7 @@ app.MapGet("/setores", async (IMediator mediator) =>
 {
     var setores = await mediator.Send(new SetoresQuery());
     return Results.Ok(setores);
-});
+}).AllowAnonymous();
 
 app.MapGet("/atendentes", async (Guid? setorId, IMediator mediator) =>
 {
@@ -360,7 +383,7 @@ app.MapGet("/painel/{setorId:guid}", async (Guid setorId, IMediator mediator) =>
 {
     var painel = await mediator.Send(new PainelDoSetorQuery(setorId));
     return Results.Ok(painel);
-});
+}).AllowAnonymous();
 
 app.MapPost("/auth/register", async (AuthBody body, UserManager<AppUser> userManager, ITenantContext tenant) =>
 {
@@ -378,7 +401,13 @@ app.MapPost("/auth/register", async (AuthBody body, UserManager<AppUser> userMan
 app.MapPost("/auth/login", async (AuthBody body, UserManager<AppUser> userManager) =>
 {
     var user = await userManager.FindByEmailAsync(body.Email);
-    if (user is null || !await userManager.CheckPasswordAsync(user, body.Password))
+    if (user is null)
+    {
+        var fake = new AppUser { UserName = body.Email };
+        await userManager.CheckPasswordAsync(fake, body.Password);
+        return Results.Unauthorized();
+    }
+    if (!await userManager.CheckPasswordAsync(user, body.Password))
         return Results.Unauthorized();
 
     var claims = new List<Claim>
@@ -390,8 +419,7 @@ app.MapPost("/auth/login", async (AuthBody body, UserManager<AppUser> userManage
     foreach (var role in await userManager.GetRolesAsync(user))
         claims.Add(new(ClaimTypes.Role, role));
 
-    var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
-        builder.Configuration["Jwt:Key"] ?? "demo-super-secret-key-at-least-32-chars!!"));
+    var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(ObterChaveJwt(builder.Configuration)));
     var token = new JwtSecurityToken(
         expires: DateTime.UtcNow.AddHours(1),
         signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
@@ -400,6 +428,14 @@ app.MapPost("/auth/login", async (AuthBody body, UserManager<AppUser> userManage
 
     return Results.Ok(new { token = escrita });
 }).AllowAnonymous();
+
+static string ObterChaveJwt(IConfiguration config)
+{
+    var chave = config["Jwt:Key"];
+    if (string.IsNullOrWhiteSpace(chave))
+        throw new InvalidOperationException("Jwt:Key obrigatório (appsettings/ambiente).");
+    return chave;
+}
 
 app.Run();
 
