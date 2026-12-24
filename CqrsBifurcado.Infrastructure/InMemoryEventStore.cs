@@ -2,13 +2,11 @@ using CqrsBifurcado.Domain;
 
 namespace CqrsBifurcado.Infrastructure;
 
-/// <summary>Inscrito nos fatos: o lado da leitura se atualiza por eventos.</summary>
 public interface IEventSubscriber
 {
     Task OnEventAsync(IDomainEvent e, CancellationToken ct = default);
 }
 
-/// <summary>Event store append-only em memória: fatos são a fonte da verdade.</summary>
 public sealed class InMemoryEventStore
 {
     private readonly List<IEventSubscriber> _subscribers;
@@ -32,4 +30,7 @@ public sealed class InMemoryEventStore
 
     public IReadOnlyList<IDomainEvent> GetStream(Guid streamId)
         => _streams.TryGetValue(streamId, out var stream) ? stream : Array.Empty<IDomainEvent>();
+
+    public IEnumerable<KeyValuePair<Guid, IReadOnlyList<IDomainEvent>>> TodasAsStreams()
+        => _streams.Select(kv => new KeyValuePair<Guid, IReadOnlyList<IDomainEvent>>(kv.Key, kv.Value));
 }

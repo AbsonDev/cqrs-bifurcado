@@ -1,0 +1,34 @@
+using CqrsBifurcado.Domain;
+
+namespace CqrsBifurcado.Application.Commands;
+
+public sealed record TransferirSenhaCommand(Guid SenhaId, Guid SetorDestino) : ICommand<TransferirSenhaResult>;
+
+public sealed record TransferirSenhaResult(Guid NovaSenhaId, int Numero);
+
+public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRepository setores)
+    : ICommandHandler<TransferirSenhaCommand, TransferirSenhaResult>
+{
+    public async Task<TransferirSenhaResult> HandleAsync(TransferirSenhaCommand command, CancellationToken ct = default)
+    {
+        var senha = await repository.GetAsync(command.SenhaId, ct)
+            ?? throw new InvalidOperationException("Senha não encontrada.");
+
+        if (await setores.GetAsync(command.SetorDestino, ct) is null)
+            throw new InvalidOperationException("Setor destino não encontrado.");
+
+        var fatos = senha.Changes.ToList();
+        senha.Transferir(command.SetorDestino);
+        fatos = senha.Changes.ToList();
+        await repository.SaveAsync(senha, ct);
+
+        var transferencia = fatos.OfType<SenhaTransferida>().Single();
+        var todas = await repository.SenhasDoSetor(command.SetorDestino, ct);
+        var numero = todas.Count == 0 ? 1 : todas.Max(s => s.Numero) + 1;
+
+        var nova = Senha.Emitir(command.SetorDestino, senha.Categoria, numero, vinculadaA: senha.Id);
+        await repository.SaveAsync(nova, ct);
+
+        return new TransferirSenhaResult(nova.Id, nova.Numero);
+    }
+}
