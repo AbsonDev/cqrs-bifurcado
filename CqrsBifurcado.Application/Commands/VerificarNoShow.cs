@@ -23,8 +23,7 @@ public sealed class VerificarNoShowHandler(
         foreach (var agendamento in devidos)
         {
             agendamento.MarcarNoShow(agora);
-            if (agendamento.Changes.Count > 0)
-                await agenda.SaveAsync(agendamento, ct);
+            await agenda.SaveAsync(agendamento, ct);
         }
 
         return Unit.Value;

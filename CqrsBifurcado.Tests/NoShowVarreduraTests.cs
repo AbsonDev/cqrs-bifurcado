@@ -1,3 +1,4 @@
+using System.Reflection;
 using CqrsBifurcado.Domain;
 using CqrsBifurcado.Infrastructure;
 using Xunit;
@@ -15,6 +16,22 @@ public sealed class NoShowVarreduraTests
 
     private static Agendamento Marcado(Guid unidade, DateTime dataHora)
         => Agendamento.Marcar(unidade, Guid.NewGuid(), dataHora, Guid.NewGuid());
+
+    private sealed class RelogioFixo : IClock
+    {
+        private readonly DateTime _fixo;
+        public RelogioFixo(DateTime fixo) => _fixo = fixo;
+        public DateTime Agora() => _fixo;
+    }
+
+    // le o bucket privado do reindex: pin direto da adicao/remocao, sem seam em producao
+    private static List<Guid> BucketAtivos(string tenant, Guid unidadeId)
+    {
+        var campo = typeof(EventSourcedAgendamentoRepository).GetField("_ativosPorUnidade", BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException("bucket nao encontrado");
+        var dict = (Dictionary<string, List<Guid>>)campo.GetValue(null)!;
+        return dict.TryGetValue(tenant + "|" + unidadeId, out var lista) ? lista : new List<Guid>();
+    }
 
     [Fact]
     public async Task DevidosPassados_SoMarcadoAlemDaGrace()
@@ -71,6 +88,30 @@ public sealed class NoShowVarreduraTests
     }
 
     [Fact]
+    public async Task DevidosPassados_CanceladoPassadoAlemGrace_ExcluidoEBucketLiberado()
+    {
+        var tenant = $"noshow5-{Guid.NewGuid():N}";
+        var (_, agenda) = Repos(tenant);
+        var unidade = Guid.NewGuid();
+        var fake = new RelogioFixo(DateTime.UtcNow.AddHours(-6));
+        var dataPassada = fake.Agora().AddHours(1); // already past beyond grace on the real clock
+
+        var ag = Agendamento.Marcar(unidade, Guid.NewGuid(), dataPassada, Guid.NewGuid(), relogio: fake);
+        await agenda.SaveAsync(ag);
+        Assert.Equal(1, await agenda.ContarAtivosNoHorario(unidade, dataPassada));
+        Assert.Contains(ag.Id, BucketAtivos(tenant, unidade));
+
+        ag.Cancelar(fake.Agora().AddMinutes(30), servicoAtivo: true, cancelamentoAntecedenciaMinutos: 15);
+        await agenda.SaveAsync(ag);
+
+        Assert.Equal(0, await agenda.ContarAtivosNoHorario(unidade, dataPassada));
+        Assert.DoesNotContain(ag.Id, BucketAtivos(tenant, unidade));
+
+        var devidos = await agenda.DevidosPassados(DateTime.UtcNow, TimeSpan.FromMinutes(15));
+        Assert.DoesNotContain(ag.Id, devidos.Select(a => a.Id));
+    }
+
+    [Fact]
     public void MarcarNoShow_EmiteEFechaStatus()
     {
         var ag = Marcado(Guid.NewGuid(), DateTime.UtcNow.AddHours(3));
@@ -100,6 +141,7 @@ public sealed class NoShowVarreduraTests
 
         var ex = Assert.Throws<RegraDeNegocioException>(() => reidratado!.MarcarNoShow(DateTime.UtcNow.AddHours(5)));
         Assert.Contains("no-show", ex.Message);
+        Assert.Empty(reidratado!.Changes);
         Assert.Equal(antes, stream.Count);
     }
 
