@@ -4,7 +4,7 @@ public sealed record SenhaPainelDto(int Numero, string Categoria, string Status,
 
 public sealed record PainelDto(Guid SetorId, int NaFila, IReadOnlyList<SenhaPainelDto> Proximas);
 
-public sealed record SetorDto(Guid Id, string Nome, int Guiches);
+public sealed record SetorDto(Guid Id, string Nome, int Guiches, IReadOnlyList<string> Codigos);
 
 public interface IPainelReadModel
 {

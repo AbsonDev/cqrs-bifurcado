@@ -8,7 +8,7 @@ public sealed record SenhaRow(Guid SetorId, Categoria Categoria, int Numero, Sen
     public bool SlaAlertado { get; init; }
 }
 
-public sealed record SetorRow(string Nome, int Guiches);
+public sealed record SetorRow(string Nome, int Guiches, IReadOnlyList<string> Codigos);
 
 /// <summary>
 /// Lado da LEITURA: painel denormalizado, inscrito nos fatos do event store.
@@ -50,7 +50,7 @@ public sealed class SenhaReadModel : IPainelReadModel, IEventSubscriber
                         break;
 
                     case SetorCriado c:
-                        _setores[c.SetorId] = new SetorRow(c.Nome, c.Guiches.Count);
+                        _setores[c.SetorId] = new SetorRow(c.Nome, c.Guiches.Count, c.Guiches.Select(g => g.Codigo).ToList());
                         break;
 
                     case SenhaRetornouAFila c:
@@ -88,6 +88,6 @@ public sealed class SenhaReadModel : IPainelReadModel, IEventSubscriber
     public IReadOnlyList<SetorDto> Setores()
     {
         lock (_sync)
-            return _setores.Select(kv => new SetorDto(kv.Key, kv.Value.Nome, kv.Value.Guiches)).ToList();
+            return _setores.Select(kv => new SetorDto(kv.Key, kv.Value.Nome, kv.Value.Guiches, kv.Value.Codigos)).ToList();
     }
 }

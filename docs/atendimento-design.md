@@ -42,6 +42,7 @@ continua dentro dele; cruzaria fronteiras só num futuro multi-serviço).
 10. **Limite de transferências**: cadeia de vinculadas com no máximo 2 saltos; terceiro salto (ou ciclo) é regra de negócio (`409`).
 11. **Atendente pertence a um setor** e só aloca guichê do próprio setor (`409`).
 12. **Guichê com no máximo um atendente**; atendente com no máximo um guichê por vez (`AtendenteAlocado`/`AtendenteDesalocado`).
+13. **Guichê é entidade do Setor** (id + código de totem único por setor, ex.: P1/P2/S1); `SetorCriado` carrega as entidades.
 
 ## 5. Ciclo de estados da Senha
 

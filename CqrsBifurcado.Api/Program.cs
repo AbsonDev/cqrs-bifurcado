@@ -42,12 +42,12 @@ var caixa = Guid.Parse("10000000-0000-0000-0000-000000000001");
 var suporte = Guid.Parse("10000000-0000-0000-0000-000000000002");
 await setorRepo.SaveAsync(Setor.Criar(caixa, "Caixa", new[]
 {
-    Guid.Parse("20000000-0000-0000-0000-000000000001"),
-    Guid.Parse("20000000-0000-0000-0000-000000000002")
+    new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000001"), "P1"),
+    new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000002"), "P2")
 }));
 await setorRepo.SaveAsync(Setor.Criar(suporte, "Suporte", new[]
 {
-    Guid.Parse("20000000-0000-0000-0000-000000000003")
+    new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000003"), "S1")
 }));
 
 // ─── COMMANDS ──────────────────────────────────────────────────────
