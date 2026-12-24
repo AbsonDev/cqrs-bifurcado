@@ -201,6 +201,40 @@ app.MapPost("/atendentes/{atendenteId:guid}/desalocar", async (Guid atendenteId,
     }
 });
 
+app.MapPost("/atendentes/{atendenteId:guid}/escalar", async (Guid atendenteId, EscalarBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new EscalarAtendenteCommand(atendenteId, body.Turno));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/atendentes/{atendenteId:guid}/desescalar", async (Guid atendenteId, EscalarBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new DesescalarAtendenteCommand(atendenteId, body.Turno));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 // ─── QUERIES ────────────────────────────────────────────────────────
 
 app.MapGet("/setores", async (IMediator mediator) =>
@@ -227,3 +261,4 @@ public record ChamarProximaBody(Guid SetorId);
 public record ComparecerBody(Guid GuicheId);
 public record TransferirBody(Guid SetorDestino);
 public record AlocarBody(Guid GuicheId);
+public record EscalarBody(Turno Turno);

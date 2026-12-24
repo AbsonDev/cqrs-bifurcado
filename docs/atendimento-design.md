@@ -43,6 +43,7 @@ continua dentro dele; cruzaria fronteiras só num futuro multi-serviço).
 11. **Atendente pertence a um setor** e só aloca guichê do próprio setor (`409`).
 12. **Guichê com no máximo um atendente**; atendente com no máximo um guichê por vez (`AtendenteAlocado`/`AtendenteDesalocado`).
 13. **Guichê é entidade do Setor** (id + código de totem único por setor, ex.: P1/P2/S1); `SetorCriado` carrega as entidades.
+14. **Escala por turnos**: atendente escalado uma vez por turno (`Manha`/`Tarde`/`Noite`); duplicata ou desescalar turno não-escalado são regra de negócio (`409`).
 
 ## 5. Ciclo de estados da Senha
 
