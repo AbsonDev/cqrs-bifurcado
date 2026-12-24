@@ -208,18 +208,58 @@ using (var initScope = app.Services.CreateScope())
 }
 
 // demo admin: rotas admin (/atendentes*, /empresas/{tenant}/unidades, /servicos*) so sao testaveis com Admin@{tenant}.
-// Seed so em Development/Demo, nunca producao; credencial publica de teste/demo documentada no README.
+// Seed so em Development/Demo, nunca producao (gate de ambiente); senha via config do ambiente
+// DemoAdmin:Password (variavel DemoAdmin__Password, user-secrets ou appsettings local), nunca literal na fonte;
+// credencial publica de teste/demo documentada no README por decisao.
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Demo"))
 {
     using var demoScope = app.Services.CreateScope();
     var userManager = demoScope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+    var configDemo = demoScope.ServiceProvider.GetRequiredService<IConfiguration>();
     const string emailDemo = "admin@acme.com";
-    if (await userManager.FindByEmailAsync(emailDemo) is null)
+    const string tenantDemo = "acme";
+    const string papelDemo = "Admin@acme";
+    var senhaDemo = configDemo["DemoAdmin:Password"];
+    if (string.IsNullOrWhiteSpace(senhaDemo))
     {
-        var demoAdmin = new AppUser { UserName = emailDemo, Email = emailDemo, TenantId = "acme" };
-        var criado = await userManager.CreateAsync(demoAdmin, "AdminPass123!");
-        if (criado.Succeeded)
-            await userManager.AddToRoleAsync(demoAdmin, "Admin@acme");
+        app.Logger.LogWarning("DemoAdmin:Password nao configurado: seed admin demo ignorado ({ambiente}).",
+            app.Environment.EnvironmentName);
+    }
+    else
+    {
+        var existente = await userManager.FindByEmailAsync(emailDemo);
+        if (existente is not null && existente.TenantId != tenantDemo)
+        {
+            app.Logger.LogWarning("Email {email} ja existe no tenant {tenant}: seed admin demo ignorado.",
+                emailDemo, existente.TenantId);
+        }
+        else
+        {
+            AppUser? demoAdmin = existente;
+            if (demoAdmin is null)
+            {
+                var novo = new AppUser { UserName = emailDemo, Email = emailDemo, TenantId = tenantDemo };
+                var criado = await userManager.CreateAsync(novo, senhaDemo);
+                if (!criado.Succeeded)
+                {
+                    foreach (var erro in criado.Errors)
+                        app.Logger.LogWarning("Seed admin demo falhou: {descricao}", erro.Description);
+                }
+                else
+                {
+                    demoAdmin = novo;
+                }
+            }
+            if (demoAdmin is not null && !await userManager.IsInRoleAsync(demoAdmin, papelDemo))
+            {
+                var papel = await userManager.AddToRoleAsync(demoAdmin, papelDemo);
+                if (!papel.Succeeded)
+                {
+                    foreach (var erro in papel.Errors)
+                        app.Logger.LogWarning("Seed papel {papel} falhou: {descricao}", papelDemo, erro.Description);
+                }
+            }
+        }
     }
 }
 
