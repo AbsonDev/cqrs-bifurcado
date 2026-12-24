@@ -13,13 +13,13 @@ public sealed record SetorRow(string Nome, int Guiches, IReadOnlyList<string> Co
 /// <summary>
 /// Lado da LEITURA: painel denormalizado, inscrito nos fatos do event store.
 /// </summary>
-public sealed class SenhaReadModel : IPainelReadModel, IEventSubscriber
+public sealed class SenhaReadModel : IPainelReadModel
 {
     private readonly Dictionary<Guid, SenhaRow> _senhas = new();
     private readonly Dictionary<Guid, SetorRow> _setores = new();
     private readonly object _sync = new();
 
-    public Task OnEventAsync(IDomainEvent e, CancellationToken ct = default)
+    public void AplicarEvento(IDomainEvent e)
     {
         lock (_sync)
         {
@@ -64,8 +64,11 @@ public sealed class SenhaReadModel : IPainelReadModel, IEventSubscriber
                         break;
                 }
             }
+    }
 
-        return Task.CompletedTask;
+    public void Replay(IEnumerable<IDomainEvent> events)
+    {
+        foreach (var e in events) AplicarEvento(e);
     }
 
     public PainelDto PainelDoSetor(Guid setorId)

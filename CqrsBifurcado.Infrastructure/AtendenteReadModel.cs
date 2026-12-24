@@ -3,14 +3,14 @@ using CqrsBifurcado.Domain;
 
 namespace CqrsBifurcado.Infrastructure;
 
-public sealed class AtendenteReadModel : IAtendenteReadModel, IEventSubscriber
+public sealed class AtendenteReadModel : IAtendenteReadModel
 {
     private sealed record Linha(Guid SetorId, string Nome, Guid? GuicheId, IReadOnlyList<string> Turnos);
 
     private readonly Dictionary<Guid, Linha> _linhas = new();
     private readonly object _sync = new();
 
-    public Task OnEventAsync(IDomainEvent e, CancellationToken ct = default)
+    public void AplicarEvento(IDomainEvent e)
     {
         lock (_sync)
         {
@@ -47,7 +47,11 @@ public sealed class AtendenteReadModel : IAtendenteReadModel, IEventSubscriber
                     break;
             }
         }
-        return Task.CompletedTask;
+    }
+
+    public void Replay(IEnumerable<IDomainEvent> events)
+    {
+        foreach (var e in events) AplicarEvento(e);
     }
 
     public IReadOnlyList<AtendenteDto> Listar(Guid? setorId)

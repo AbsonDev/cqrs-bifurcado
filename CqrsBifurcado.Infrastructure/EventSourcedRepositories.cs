@@ -2,31 +2,34 @@ using CqrsBifurcado.Domain;
 
 namespace CqrsBifurcado.Infrastructure;
 
-public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISenhaRepository
+public sealed class EventSourcedSenhaRepository(InMemoryEventStore store, ITenantContext tenantContext) : ISenhaRepository
 {
-    // índice setor -> ids das senhas: evita reidratar TODAS as streams por consulta
-    private readonly Dictionary<Guid, List<Guid>> _senhasPorSetor = new();
-    private readonly object _indexLock = new();
+    private readonly string _tenant = tenantContext.TenantId;
 
-    // índices de varredura (fix OCR r8 #1): guichê vivo -> ids; status -> ids
-    private readonly Dictionary<Guid, List<Guid>> _vivasPorGuiche = new();
-    private readonly Dictionary<SenhaStatus, List<Guid>> _idsPorStatus = new();
-    private readonly Dictionary<Guid, Guid?> _bucketGuicheAtual = new();
-    private readonly Dictionary<Guid, SenhaStatus> _bucketStatusAtual = new();
+    // índices tenant-específicos (chaves prefixadas tenant|...) para não vazar entre empresas
+    private static readonly Dictionary<string, List<Guid>> _senhasPorSetor = new();
+    private static readonly object _indexLock = new();
+    private static readonly Dictionary<string, List<Guid>> _vivasPorGuiche = new();
+    private static readonly Dictionary<string, List<Guid>> _idsPorStatus = new();
+    private static readonly Dictionary<string, Guid?> _bucketGuicheAtual = new();
+    private static readonly Dictionary<string, SenhaStatus> _bucketStatusAtual = new();
+
+    private static string K(string tenant, Guid id) => $"{tenant}|{id}";
 
     private void Indexar(Guid setorId, Guid senhaId)
     {
         lock (_indexLock)
         {
-            if (!_senhasPorSetor.TryGetValue(setorId, out var ids))
-                _senhasPorSetor[setorId] = ids = new List<Guid>();
+            var chave = K(_tenant, setorId);
+            if (!_senhasPorSetor.TryGetValue(chave, out var ids))
+                _senhasPorSetor[chave] = ids = new List<Guid>();
             if (!ids.Contains(senhaId)) ids.Add(senhaId);
         }
     }
 
     public Task<Senha?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var stream = store.GetStream(id);
+        var stream = store.GetStream(_tenant, id);
         if (stream.Count == 0) return Task.FromResult<Senha?>(null);
 
         var senha = new Senha();
@@ -34,64 +37,74 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
         return Task.FromResult<Senha?>(senha);
     }
 
-    public async Task SaveAsync(Senha senha, CancellationToken cancellationToken = default)
+    public Task SaveAsync(Senha senha, CancellationToken cancellationToken = default)
     {
-        await store.AppendAsync(senha.Id, senha.Changes.ToList(), cancellationToken);
+        store.Append(_tenant, senha.Id, senha.Changes.ToList());
         Indexar(senha.SetorId, senha.Id);
         ReindexarViva(senha);
         senha.ClearChanges();
+        return Task.CompletedTask;
     }
 
     private void ReindexarViva(Senha senha)
     {
         lock (_indexLock)
         {
+            var chaveGuicheAtual = K(_tenant, senha.Id);
+
             var guicheVivo = senha.Status is SenhaStatus.Chamada or SenhaStatus.EmAtendimento
                 ? senha.GuicheChamada ?? senha.GuicheAtendimento
                 : null;
 
-            if (_bucketGuicheAtual.TryGetValue(senha.Id, out var antigo) && antigo.HasValue
-                && _vivasPorGuiche.TryGetValue(antigo.Value, out var listaAntiga))
+            if (_bucketGuicheAtual.TryGetValue(chaveGuicheAtual, out var antigo) && antigo.HasValue
+                && _vivasPorGuiche.TryGetValue(K(_tenant, antigo.Value), out var listaAntiga))
                 listaAntiga.Remove(senha.Id);
 
             if (guicheVivo.HasValue)
             {
-                if (!_vivasPorGuiche.TryGetValue(guicheVivo.Value, out var lista))
-                    _vivasPorGuiche[guicheVivo.Value] = lista = new List<Guid>();
+                var chaveGuiche = K(_tenant, guicheVivo.Value);
+                if (!_vivasPorGuiche.TryGetValue(chaveGuiche, out var lista))
+                    _vivasPorGuiche[chaveGuiche] = lista = new List<Guid>();
                 if (!lista.Contains(senha.Id)) lista.Add(senha.Id);
             }
 
-            _bucketGuicheAtual[senha.Id] = guicheVivo;
+            _bucketGuicheAtual[chaveGuicheAtual] = guicheVivo;
 
-            if (_bucketStatusAtual.TryGetValue(senha.Id, out var statusAntigo)
-                && _idsPorStatus.TryGetValue(statusAntigo, out var listaStatusAntiga))
+            var chaveStatusAtual = K(_tenant, senha.Id);
+            if (_bucketStatusAtual.TryGetValue(chaveStatusAtual, out var statusAntigo)
+                && _idsPorStatus.TryGetValue(_tenant + "|" + statusAntigo, out var listaStatusAntiga))
                 listaStatusAntiga.Remove(senha.Id);
 
-            if (!_idsPorStatus.TryGetValue(senha.Status, out var listaStatus))
-                _idsPorStatus[senha.Status] = listaStatus = new List<Guid>();
+            var chaveStatus = _tenant + "|" + senha.Status;
+            if (!_idsPorStatus.TryGetValue(chaveStatus, out var listaStatus))
+                _idsPorStatus[chaveStatus] = listaStatus = new List<Guid>();
             if (!listaStatus.Contains(senha.Id)) listaStatus.Add(senha.Id);
 
-            _bucketStatusAtual[senha.Id] = senha.Status;
+            _bucketStatusAtual[chaveStatusAtual] = senha.Status;
         }
     }
 
     public Task<IReadOnlyList<Senha>> SenhasDoSetor(Guid setorId, CancellationToken cancellationToken = default)
     {
-        var resultado = new List<Senha>();
-        List<Guid> ids;
+        List<Guid> candidatos;
         lock (_indexLock)
-            ids = _senhasPorSetor.TryGetValue(setorId, out var lista) ? lista.ToList() : new List<Guid>();
-
-        foreach (var id in ids)
         {
-            var stream = store.GetStream(id);
+            var chave = K(_tenant, setorId);
+            candidatos = _senhasPorSetor.TryGetValue(chave, out var lista)
+                ? lista.ToList()
+                : new List<Guid>();
+        }
+
+        var resultado = new List<Senha>();
+        foreach (var id in candidatos)
+        {
+            var stream = store.GetStream(_tenant, id);
             if (stream.Count == 0) continue;
 
             var senha = new Senha();
             senha.Rehydrate(stream);
-            resultado.Add(senha);
+            if (senha.SetorId == setorId) resultado.Add(senha);
         }
-
         return Task.FromResult<IReadOnlyList<Senha>>(resultado);
     }
 
@@ -99,21 +112,23 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
     {
         List<Guid> candidatos;
         lock (_indexLock)
-            candidatos = _idsPorStatus.TryGetValue(status, out var lista)
+        {
+            var chave = _tenant + "|" + status;
+            candidatos = _idsPorStatus.TryGetValue(chave, out var lista)
                 ? lista.ToList()
                 : new List<Guid>();
+        }
 
         var resultado = new List<Senha>();
         foreach (var id in candidatos)
         {
-            var stream = store.GetStream(id);
+            var stream = store.GetStream(_tenant, id);
             if (stream.Count == 0) continue;
 
             var senha = new Senha();
             senha.Rehydrate(stream);
             if (senha.Status == status) resultado.Add(senha);
         }
-
         return Task.FromResult<IReadOnlyList<Senha>>(resultado);
     }
 
@@ -121,14 +136,17 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
     {
         List<Guid> candidatos;
         lock (_indexLock)
-            candidatos = _vivasPorGuiche.TryGetValue(guicheId, out var lista)
+        {
+            var chave = K(_tenant, guicheId);
+            candidatos = _vivasPorGuiche.TryGetValue(chave, out var lista)
                 ? lista.ToList()
                 : new List<Guid>();
+        }
 
         var resultado = new List<Senha>();
         foreach (var id in candidatos)
         {
-            var stream = store.GetStream(id);
+            var stream = store.GetStream(_tenant, id);
             if (stream.Count == 0) continue;
 
             var senha = new Senha();
@@ -137,16 +155,17 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
                 && (senha.GuicheChamada == guicheId || senha.GuicheAtendimento == guicheId);
             if (viva) resultado.Add(senha);
         }
-
         return Task.FromResult<IReadOnlyList<Senha>>(resultado);
     }
 }
 
-public sealed class EventSourcedSetorRepository(InMemoryEventStore store) : ISetorRepository
+public sealed class EventSourcedSetorRepository(InMemoryEventStore store, ITenantContext tenantContext) : ISetorRepository
 {
+    private readonly string _tenant = tenantContext.TenantId;
+
     public Task<Setor?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var stream = store.GetStream(id);
+        var stream = store.GetStream(_tenant, id);
         if (stream.Count == 0) return Task.FromResult<Setor?>(null);
 
         var setor = new Setor();
@@ -154,21 +173,22 @@ public sealed class EventSourcedSetorRepository(InMemoryEventStore store) : ISet
         return Task.FromResult<Setor?>(setor);
     }
 
-    public async Task SaveAsync(Setor setor, CancellationToken cancellationToken = default)
+    public Task SaveAsync(Setor setor, CancellationToken cancellationToken = default)
     {
-        await store.AppendAsync(setor.Id, setor.Changes.ToList(), cancellationToken);
+        store.Append(_tenant, setor.Id, setor.Changes.ToList());
         setor.ClearChanges();
+        return Task.CompletedTask;
     }
 
     public Task<IReadOnlyList<Setor>> TodosAsync(CancellationToken cancellationToken = default)
     {
         var resultado = new List<Setor>();
-        foreach (var kv in store.TodasAsStreams())
+        foreach (var id in store.StreamIdsDoTenant(_tenant))
         {
-            if (kv.Value.Count == 0) continue;
-            if (!kv.Value.OfType<SetorCriado>().Any()) continue;
+            var stream = store.GetStream(_tenant, id);
+            if (stream.Count == 0) continue;
             var setor = new Setor();
-            setor.Rehydrate(kv.Value);
+            setor.Rehydrate(stream);
             if (setor.Id != Guid.Empty) resultado.Add(setor);
         }
         return Task.FromResult<IReadOnlyList<Setor>>(resultado);

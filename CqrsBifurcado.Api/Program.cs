@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using CqrsBifurcado.Api;
 using CqrsBifurcado.Api.Behaviors;
 using CqrsBifurcado.Api.Jobs;
 using CqrsBifurcado.Application;
@@ -16,20 +17,34 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly);
     cfg.AddOpenBehavior(typeof(GateBehavior<,>));
 });
-builder.Services.AddSingleton<SenhaReadModel>();
-builder.Services.AddSingleton<IPainelReadModel>(sp => sp.GetRequiredService<SenhaReadModel>());
-builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<SenhaReadModel>());
+builder.Services.AddScoped<TenantContext>();
+builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+builder.Services.AddScoped<IPainelReadModel>(sp =>
+{
+    var store = sp.GetRequiredService<InMemoryEventStore>();
+    var tenant = sp.GetRequiredService<ITenantContext>().TenantId;
+    var events = store.TodasAsStreams(tenant);
+    var modelo = new SenhaReadModel();
+    modelo.Replay(events);
+    return modelo;
+});
 builder.Services.AddSingleton<InMemoryEventStore>();
-builder.Services.AddSingleton<ISenhaRepository, EventSourcedSenhaRepository>();
-builder.Services.AddSingleton<ISetorRepository, EventSourcedSetorRepository>();
-builder.Services.AddSingleton<FilaDeAtendimento>(sp =>
+builder.Services.AddScoped<ISenhaRepository, EventSourcedSenhaRepository>();
+builder.Services.AddScoped<ISetorRepository, EventSourcedSetorRepository>();
+builder.Services.AddScoped<FilaDeAtendimento>(sp =>
     new FilaDeAtendimento(
         sp.GetRequiredService<ISenhaRepository>(),
         sp.GetRequiredService<IOptions<FilaOptions>>().Value.CategoriaOrdem));
-builder.Services.AddSingleton<AtendenteReadModel>();
-builder.Services.AddSingleton<IAtendenteReadModel>(sp => sp.GetRequiredService<AtendenteReadModel>());
-builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<AtendenteReadModel>());
-builder.Services.AddSingleton<IAtendenteRepository, EventSourcedAtendenteRepository>();
+builder.Services.AddScoped<IAtendenteReadModel>(sp =>
+{
+    var store = sp.GetRequiredService<InMemoryEventStore>();
+    var tenant = sp.GetRequiredService<ITenantContext>().TenantId;
+    var events = store.TodasAsStreams(tenant);
+    var modelo = new AtendenteReadModel();
+    modelo.Replay(events);
+    return modelo;
+});
+builder.Services.AddScoped<IAtendenteRepository, EventSourcedAtendenteRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -40,19 +55,36 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-// seed: setores com guichês
-var setorRepo = app.Services.GetRequiredService<ISetorRepository>();
+// seed multitenant: setores com guichês por tenant (streams chaveadas tenant|id)
 var caixa = Guid.Parse("10000000-0000-0000-0000-000000000001");
 var suporte = Guid.Parse("10000000-0000-0000-0000-000000000002");
-await setorRepo.SaveAsync(Setor.Criar(caixa, "Caixa", new[]
+var tenants = new[] { "default", "acme" };
+
+foreach (var tenant in tenants)
 {
-    new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000001"), "P1"),
-    new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000002"), "P2")
-}));
-await setorRepo.SaveAsync(Setor.Criar(suporte, "Suporte", new[]
+    using var seedScope = app.Services.CreateScope();
+    var seedTenant = seedScope.ServiceProvider.GetRequiredService<TenantContext>();
+    seedTenant.TenantId = tenant;
+    var setorRepo = seedScope.ServiceProvider.GetRequiredService<ISetorRepository>();
+    await setorRepo.SaveAsync(Setor.Criar(caixa, "Caixa", new[]
+    {
+        new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000001"), "P1"),
+        new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000002"), "P2")
+    }));
+    await setorRepo.SaveAsync(Setor.Criar(suporte, "Suporte", new[]
+    {
+        new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000003"), "S1")
+    }));
+}
+
+app.Use(async (context, next) =>
 {
-    new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000003"), "S1")
-}));
+    var tenant = context.Request.Headers["X-Tenant"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(tenant)) tenant = "default";
+    var tc = context.RequestServices.GetRequiredService<TenantContext>();
+    tc.TenantId = tenant.Trim();
+    await next();
+});
 
 // ─── COMMANDS ──────────────────────────────────────────────────────
 

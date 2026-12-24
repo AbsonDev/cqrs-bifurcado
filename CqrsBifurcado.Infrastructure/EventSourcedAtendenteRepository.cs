@@ -2,11 +2,13 @@ using CqrsBifurcado.Domain;
 
 namespace CqrsBifurcado.Infrastructure;
 
-public sealed class EventSourcedAtendenteRepository(InMemoryEventStore store) : IAtendenteRepository
+public sealed class EventSourcedAtendenteRepository(InMemoryEventStore store, ITenantContext tenantContext) : IAtendenteRepository
 {
+    private readonly string _tenant = tenantContext.TenantId;
+
     public Task<Atendente?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var stream = store.GetStream(id);
+        var stream = store.GetStream(_tenant, id);
         if (stream.Count == 0) return Task.FromResult<Atendente?>(null);
 
         var atendente = new Atendente();
@@ -14,21 +16,22 @@ public sealed class EventSourcedAtendenteRepository(InMemoryEventStore store) : 
         return Task.FromResult<Atendente?>(atendente);
     }
 
-    public async Task SaveAsync(Atendente atendente, CancellationToken cancellationToken = default)
+    public Task SaveAsync(Atendente atendente, CancellationToken cancellationToken = default)
     {
-        await store.AppendAsync(atendente.Id, atendente.Changes.ToList(), cancellationToken);
+        store.Append(_tenant, atendente.Id, atendente.Changes.ToList());
         atendente.ClearChanges();
+        return Task.CompletedTask;
     }
 
     public Task<IReadOnlyList<Atendente>> ListarDoSetor(Guid setorId, CancellationToken cancellationToken = default)
     {
         var resultado = new List<Atendente>();
-        foreach (var kv in store.TodasAsStreams())
+        foreach (var id in store.StreamIdsDoTenant(_tenant))
         {
-            if (kv.Value.Count == 0) continue;
-            if (!kv.Value.OfType<AtendenteCadastrado>().Any()) continue;
+            var stream = store.GetStream(_tenant, id);
+            if (stream.Count == 0 || stream[0] is not AtendenteCadastrado) continue;
             var atendente = new Atendente();
-            atendente.Rehydrate(kv.Value);
+            atendente.Rehydrate(stream);
             if (atendente.SetorId == setorId) resultado.Add(atendente);
         }
         return Task.FromResult<IReadOnlyList<Atendente>>(resultado);
@@ -37,12 +40,12 @@ public sealed class EventSourcedAtendenteRepository(InMemoryEventStore store) : 
     public Task<IReadOnlyList<Atendente>> TodosAsync(CancellationToken cancellationToken = default)
     {
         var resultado = new List<Atendente>();
-        foreach (var kv in store.TodasAsStreams())
+        foreach (var id in store.StreamIdsDoTenant(_tenant))
         {
-            if (kv.Value.Count == 0) continue;
-            if (!kv.Value.OfType<AtendenteCadastrado>().Any()) continue;
+            var stream = store.GetStream(_tenant, id);
+            if (stream.Count == 0 || stream[0] is not AtendenteCadastrado) continue;
             var atendente = new Atendente();
-            atendente.Rehydrate(kv.Value);
+            atendente.Rehydrate(stream);
             resultado.Add(atendente);
         }
         return Task.FromResult<IReadOnlyList<Atendente>>(resultado);

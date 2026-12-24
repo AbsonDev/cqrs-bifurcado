@@ -10,15 +10,21 @@ public sealed class FilaJob(IServiceScopeFactory factory, ILogger<FilaJob> logge
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
+            var tenants = new[] { "default", "acme" };
+            foreach (var tenant in tenants)
             {
-                using var scope = factory.CreateScope();
-                var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-                await mediator.Send(new VerificarFilaCommand(), stoppingToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Varredura da fila falhou");
+                try
+                {
+                    using var scope = factory.CreateScope();
+                    var tc = scope.ServiceProvider.GetRequiredService<TenantContext>();
+                    tc.TenantId = tenant;
+                    var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+                    await mediator.Send(new VerificarFilaCommand(), stoppingToken);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "Varredura da fila falhou no tenant " + tenant);
+                }
             }
 
             await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
