@@ -44,6 +44,8 @@ Todo request leva o tenant no header **`X-Tenant`** (padrão `default`); token J
 | GET | `/atendentes?setorId=` | Query — atendentes por setor (**admin**) |
 | POST | `/auth/*` | Identity — register/login/change/forgot/reset (AllowAnonymous) |
 
+**Breaking** `/agendamentos`: body `clienteEmail` -> `clienteId` (Guid do cliente). O cliente deve estar cadastrado no tenant do header (`POST /clientes`); id inexistente devolve `400` `Cliente não encontrado.` O fato `AgendamentoMarcado` referencia o cliente por identidade (`ClienteId`).
+
 Prioridade: `0` = Normal, `1` = Preferencial; ordem e tetos SLA por tenant em `Fila.CategoriaOrdem` / `Fila.SlaPorCategoria` + `Tenants:{tenant}` (chaves de config mantidas).
 
 ## Arquitetura

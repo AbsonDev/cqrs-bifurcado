@@ -102,7 +102,7 @@ classDiagram
     class Agendamento {
         +Guid Id
         +Guid UnidadeId
-        +string ClienteEmail
+        +Guid ClienteId
         +DateTime DataHora
         +Guid ServicoId
         +AgendamentoStatus Status
