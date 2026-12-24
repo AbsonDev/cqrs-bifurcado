@@ -6,10 +6,10 @@ public sealed class FilaOptions
 {
     public int TimeoutChamadaSegundos { get; set; } = 30;
 
-    /// <summary>Ordem das categorias na fila (política customizável): primeira = maior prioridade.</summary>
-    public List<Categoria> CategoriaOrdem { get; set; } = new() { Categoria.Preferencial, Categoria.Normal };
+    /// <summary>Ordem das prioridades na fila (política customizável): primeira = maior prioridade.</summary>
+    public List<Prioridade> CategoriaOrdem { get; set; } = new() { Prioridade.Preferencial, Prioridade.Normal };
 
-    /// <summary>Tetos de SLA por categoria (nome do enum -> segundos); fallback 900.</summary>
+    /// <summary>Tetos de SLA por prioridade (nome do valor do enum -> segundos); fallback 900.</summary>
     public Dictionary<string, int> SlaPorCategoria { get; set; } = new()
     {
         ["Normal"] = 900,

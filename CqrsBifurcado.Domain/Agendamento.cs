@@ -6,21 +6,18 @@ namespace CqrsBifurcado.Domain;
 public sealed class Agendamento : Aggregate
 {
     public Guid UnidadeId { get; private set; }
-    public string ClienteEmail { get; private set; } = null!;
+    public Guid ClienteId { get; private set; }
     public DateTime DataHora { get; private set; }
     public Guid ServicoId { get; private set; }
     public AgendamentoStatus Status { get; private set; }
 
-    public static Agendamento Marcar(Guid unidadeId, string clienteEmail, DateTime dataHora, Guid servicoId)
+    public static Agendamento Marcar(Guid unidadeId, Guid clienteId, DateTime dataHora, Guid servicoId)
     {
-        if (string.IsNullOrWhiteSpace(clienteEmail) || !clienteEmail.Contains('@'))
-            throw new InvalidOperationException("Email do cliente inválido.");
-
         if (dataHora <= DateTime.UtcNow)
             throw new InvalidOperationException("Data/hora deve ser futura.");
 
         var ag = new Agendamento();
-        ag.Emit(new AgendamentoMarcado(Guid.NewGuid(), unidadeId, clienteEmail.Trim(), dataHora, servicoId));
+        ag.Emit(new AgendamentoMarcado(Guid.NewGuid(), unidadeId, clienteId, dataHora, servicoId));
         return ag;
     }
 
@@ -51,7 +48,7 @@ public sealed class Agendamento : Aggregate
             case AgendamentoMarcado c:
                 Id = c.AgendamentoId;
                 UnidadeId = c.UnidadeId;
-                ClienteEmail = c.ClienteEmail;
+                ClienteId = c.ClienteId;
                 DataHora = c.DataHora;
                 ServicoId = c.ServicoId;
                 Status = AgendamentoStatus.Marcado;

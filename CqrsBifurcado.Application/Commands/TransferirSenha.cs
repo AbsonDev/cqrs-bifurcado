@@ -31,7 +31,7 @@ public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRe
         var todas = await repository.SenhasDoSetor(command.SetorDestino, ct);
         var numero = todas.Count == 0 ? 1 : todas.Max(s => s.Numero) + 1;
 
-        var nova = Senha.Emitir(command.SetorDestino, senha.Categoria, numero, vinculadaA: senha.Id);
+        var nova = Senha.Emitir(command.SetorDestino, senha.Prioridade, numero, vinculadaA: senha.Id);
         await repository.SaveAsync(nova, ct);
 
         return new TransferirSenhaResult(nova.Id, nova.Numero);

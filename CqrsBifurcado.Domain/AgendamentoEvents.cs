@@ -1,6 +1,6 @@
 namespace CqrsBifurcado.Domain;
 
-public sealed record AgendamentoMarcado(Guid AgendamentoId, Guid UnidadeId, string ClienteEmail, DateTime DataHora, Guid ServicoId) : IDomainEvent;
+public sealed record AgendamentoMarcado(Guid AgendamentoId, Guid UnidadeId, Guid ClienteId, DateTime DataHora, Guid ServicoId) : IDomainEvent;
 
 public sealed record AgendamentoCancelado(Guid AgendamentoId, DateTime CanceladoEm) : IDomainEvent;
 

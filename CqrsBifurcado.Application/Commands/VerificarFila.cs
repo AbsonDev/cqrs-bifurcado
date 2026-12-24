@@ -30,7 +30,7 @@ public sealed class VerificarFilaHandler(
         var naFila = await repository.SenhasEmStatus(SenhaStatus.NaFila, ct);
         foreach (var senha in naFila)
         {
-            var sla = opts.SlaPorCategoria.TryGetValue(senha.Categoria.ToString(), out var teto)
+            var sla = opts.SlaPorCategoria.TryGetValue(senha.Prioridade.ToString(), out var teto)
                 ? teto
                 : 900;
 

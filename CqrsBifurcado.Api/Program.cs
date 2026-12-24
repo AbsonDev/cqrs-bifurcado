@@ -165,6 +165,7 @@ builder.Services.AddScoped<IAtendenteRepository, EventSourcedAtendenteRepository
 builder.Services.AddScoped<IAgendamentoRepository, EventSourcedAgendamentoRepository>();
 builder.Services.AddScoped<IServicoRepository, EventSourcedServicoRepository>();
 builder.Services.AddScoped<IEmpresaRepository, EventSourcedEmpresaRepository>();
+builder.Services.AddScoped<IClienteRepository, EventSourcedClienteRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -664,6 +665,20 @@ app.MapPost("/empresas/{tenantId}/unidades", async (string tenantId, UnidadeBody
     }
 });
 
+app.MapPost("/clientes", async (ClienteBody body, IClienteRepository clientes, ITenantContext tenant) =>
+{
+    try
+    {
+        var cliente = Cliente.Cadastrar(tenant.TenantId, body.Nome, body.Email, body.Telefone);
+        await clientes.SaveAsync(cliente);
+        return Results.Created($"/clientes/{cliente.Id}", new { clienteId = cliente.Id });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).AllowAnonymous();
+
 app.MapPost("/agendamentos", async (MarcarAgendamentoCommand command, IMediator mediator) =>
 {
     try
@@ -814,6 +829,7 @@ public record EscalarBody(Turno Turno);
 public record AuthBody(string Email, string Password);
 public record EditarServicoBody(string Nome, int DuracaoMinutos, string? Especialidade, string? Sala, string? Categoria);
 public record EmpresaBody(string Nome, string? Cnpj, string Logradouro, string Numero, string Cidade, string Uf, string Cep);
+public record ClienteBody(string Nome, string Email, string? Telefone);
 public record UnidadeBody(string Nome, string Logradouro, string Numero, string Cidade, string Uf, string Cep);
 public record ChangeBody(string Atual, string Nova);
 public record EmailBody(string Email);

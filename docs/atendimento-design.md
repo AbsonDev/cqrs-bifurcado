@@ -14,7 +14,7 @@ continua dentro dele; cruzaria fronteiras só num futuro multi-serviço).
 | setor | área de atendimento (ex.: caixa, suporte) — dono da fila |
 | guichê | ponto de atendimento físico/lógico dentro de um setor |
 | atendente | pessoa que opera o guichê |
-| categoria | Normal ou Preferencial (política de prioridade) |
+| prioridade | Normal ou Preferencial, define a ordem na fila |
 | chamada | guichê chama a próxima senha elegível |
 | comparecimento | cliente se apresenta ao guichê após a chamada |
 | desistência | cliente sai da fila antes de ser atendido |
@@ -26,16 +26,16 @@ continua dentro dele; cruzaria fronteiras só num futuro multi-serviço).
 - **Senha** (aggregate root) — ciclo de vida do ticket. Stream por senha.
 - **Setor** (aggregate root) — registro de guichês (entidades) do setor.
 - Guichê: entidade dentro de Setor (id, código, atendente atual opcional).
-- Value objects: NumeroDeSenha?, Categoria (enum protegido por policy), SetorId ref por identidade.
+- Value objects: NumeroDeSenha?, Prioridade (enum protegido por policy), SetorId ref por identidade.
 
 ## 4. Invariantes
 
-1. Senha emitida nasce `NaFila` do setor destino, com categoria e número sequencial por setor.
+1. Senha emitida nasce `NaFila` do setor destino, com prioridade e número sequencial por setor.
 2. Chamada só de senha `NaFila`; uma senha chamada por no máximo um guichê por vez.
 3. Comparecimento só confirma chamada **no mesmo guichê** que chamou.
 4. Atendimento só inicia de `Chamada`; encerra só de `EmAtendimento`.
 5. Desistência só de `NaFila` ou `Chamada`.
-6. Política da fila: preferenciais antes de normais; FIFO por ordem de emissão dentro da categoria.
+6. Política da fila: preferenciais antes de normais; FIFO por ordem de emissão dentro da prioridade.
 7. Guichê só chama senhas do seu próprio setor.
 8. Transferência só de `EmAtendimento`; encerra o atendimento origem e gera senha vinculada no destino.
 9. **Guichê ocupado desde a chamada**: uma senha por guichê no ciclo chamada→atendimento; chama, comparece, atende ou encerra libera; timeout/retorno/cancelamento também liberam. Estado derivado das senhas (`SenhasPorGuiche`), sem fatos extras.

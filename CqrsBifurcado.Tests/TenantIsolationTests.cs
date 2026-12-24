@@ -17,13 +17,13 @@ public sealed class TenantIsolationTests
         var store = new InMemoryEventStore();
         var id = Guid.NewGuid();
 
-        store.Append("alfa", id, new List<IDomainEvent> { new SenhaEmitida(id, Guid.NewGuid(), Categoria.Normal, 1, null, DateTime.UtcNow) });
-        store.Append("beta", id, new List<IDomainEvent> { new SenhaEmitida(id, Guid.NewGuid(), Categoria.Normal, 1, null, DateTime.UtcNow) });
+        store.Append("alfa", id, new List<IDomainEvent> { new SenhaEmitida(id, Guid.NewGuid(), Prioridade.Normal, 1, null, DateTime.UtcNow) });
+        store.Append("beta", id, new List<IDomainEvent> { new SenhaEmitida(id, Guid.NewGuid(), Prioridade.Normal, 1, null, DateTime.UtcNow) });
 
         Assert.Single(store.GetStream("alfa", id));
         Assert.Single(store.GetStream("beta", id));
 
-        store.Append("alfa", id, new List<IDomainEvent> { new SenhaEmitida(id, Guid.NewGuid(), Categoria.Normal, 1, null, DateTime.UtcNow) });
+        store.Append("alfa", id, new List<IDomainEvent> { new SenhaEmitida(id, Guid.NewGuid(), Prioridade.Normal, 1, null, DateTime.UtcNow) });
         Assert.Equal(2, store.GetStream("alfa", id).Count);
         Assert.Single(store.GetStream("beta", id));
         Assert.Equal(2, store.TodasAsStreams("alfa").Count);
@@ -39,7 +39,7 @@ public sealed class TenantIsolationTests
         var repoAlfa = new EventSourcedSenhaRepository(store, new FakeTenant("alfa"));
         var repoBeta = new EventSourcedSenhaRepository(store, new FakeTenant("beta"));
 
-        var senha = Senha.Emitir(setor, Categoria.Normal, 1);
+        var senha = Senha.Emitir(setor, Prioridade.Normal, 1);
         await repoAlfa.SaveAsync(senha);
 
         var betaVista = await repoBeta.GetAsync(senha.Id);

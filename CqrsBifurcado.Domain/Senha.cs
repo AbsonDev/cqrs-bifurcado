@@ -4,7 +4,7 @@ namespace CqrsBifurcado.Domain;
 public sealed class Senha : Aggregate
 {
     public Guid SetorId { get; private set; }
-    public Categoria Categoria { get; private set; }
+    public Prioridade Prioridade { get; private set; }
     public int Numero { get; private set; }
     public Guid? VinculadaA { get; private set; }
     public SenhaStatus Status { get; private set; }
@@ -15,10 +15,10 @@ public sealed class Senha : Aggregate
     public int ReChamadas { get; private set; }
     public bool SlaAlertado { get; private set; }
 
-    public static Senha Emitir(Guid setorId, Categoria categoria, int numero, Guid? vinculadaA = null)
+    public static Senha Emitir(Guid setorId, Prioridade prioridade, int numero, Guid? vinculadaA = null)
     {
         var senha = new Senha();
-        senha.Emit(new SenhaEmitida(Guid.NewGuid(), setorId, categoria, numero, vinculadaA, DateTime.UtcNow));
+        senha.Emit(new SenhaEmitida(Guid.NewGuid(), setorId, prioridade, numero, vinculadaA, DateTime.UtcNow));
         return senha;
     }
 
@@ -84,14 +84,14 @@ public sealed class Senha : Aggregate
         Emit(new SenhaRetornouAFila(Id, agora));
     }
 
-    /// <summary>SLA de espera: alerta único enquanto a senha espera além do teto da categoria.</summary>
+    /// <summary>SLA de espera: alerta único enquanto a senha espera além do teto da prioridade.</summary>
     public void VerificarSla(DateTime agora, TimeSpan sla)
     {
         if (Status != SenhaStatus.NaFila) return;
         if (SlaAlertado) return;
         if (agora - EmitidaEm <= sla) return;
 
-        Emit(new AlertaSlaEstourado(Id, SetorId, Categoria, agora));
+        Emit(new AlertaSlaEstourado(Id, SetorId, Prioridade, agora));
     }
 
     protected override void Apply(IDomainEvent e)
@@ -101,7 +101,7 @@ public sealed class Senha : Aggregate
             case SenhaEmitida c:
                 Id = c.SenhaId;
                 SetorId = c.SetorId;
-                Categoria = c.Categoria;
+                Prioridade = c.Prioridade;
                 Numero = c.Numero;
                 VinculadaA = c.VinculadaA;
                 EmitidaEm = c.EmitidaEm;

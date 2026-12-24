@@ -29,7 +29,7 @@ Todo request leva o tenant no header **`X-Tenant`** (padrão `default`); token J
 
 | Método | Rota | Lado |
 |---|---|---|
-| POST | `/senhas` `{setorId, categoria}` | Command — emite senha (número sequencial por setor) |
+| POST | `/senhas` `{setorId, prioridade}` | Command — emite senha (número sequencial por setor) |
 | POST | `/guiches/{guicheId}/chamar` `{setorId}` | Command — chama próxima; agendado devido na janela ±15min tem precedência (`409 Aguardar agendado…`) |
 | POST | `/senhas/{id}/comparecer` `{guicheId}` | Command — inicia atendimento (só no guichê que chamou) |
 | POST | `/senhas/{id}/encerrar` | Command — finaliza atendimento |
@@ -39,11 +39,12 @@ Todo request leva o tenant no header **`X-Tenant`** (padrão `default`); token J
 | POST | `/agendamentos` (+ `/cancelar`, `/atender`) | Command — agendamento: cancelamento 2h de antecedência, capacidade 5/horário |
 | POST | `/empresas` | Command — onboarding de empresa (tenant dinâmico, público) |
 | POST | `/empresas/{tenantId}/unidades` | Command — unidade extra (**admin do tenant**) |
+| POST | `/clientes` `{nome, email, telefone?}` | Command — onboarding público: autocadastro do cliente no tenant (AllowAnonymous, header `X-Tenant`) |
 | GET | `/setores`, `/painel/{setorId}` | Query — públicos (TV/quiosque) |
 | GET | `/atendentes?setorId=` | Query — atendentes por setor (**admin**) |
 | POST | `/auth/*` | Identity — register/login/change/forgot/reset (AllowAnonymous) |
 
-Categoria: `0` = Normal, `1` = Preferencial; ordem e tetos SLA por tenant em `Fila.CategoriaOrdem` / `Fila.SlaPorCategoria` + `Tenants:{tenant}`.
+Prioridade: `0` = Normal, `1` = Preferencial; ordem e tetos SLA por tenant em `Fila.CategoriaOrdem` / `Fila.SlaPorCategoria` + `Tenants:{tenant}` (chaves de config mantidas).
 
 ## Arquitetura
 
@@ -58,4 +59,14 @@ Regra de dependência: tudo aponta pro centro. A fila de negócio **não é fila
 
 ## Ciclo testado
 
-emitir → chamar (política configurada) → comparecer no guichê errado nega → atender → encerrar; desistir de senha cancelada nega; transferir só de `EmAtendimento` gera vinculada no destino (limite 2 saltos); timeout de chamada retorna à fila até 2 ciclos, terceiro cancela; SLA por categoria alerta único no painel; guichê ocupado desde a chamada; agendado devido na janela precede senha até atendido; tenant A não vê dados de B (teste no CI).
+emitir → chamar (política configurada) → comparecer no guichê errado nega → atender → encerrar; desistir de senha cancelada nega; transferir só de `EmAtendimento` gera vinculada no destino (limite 2 saltos); timeout de chamada retorna à fila até 2 ciclos, terceiro cancela; SLA por prioridade alerta único no painel; guichê ocupado desde a chamada; agendado devido na janela precede senha até atendido; tenant A não vê dados de B (teste no CI).
+
+
+## Breaking: rename `Categoria` → `Prioridade` (senha)
+
+Wire (quebra contratos existentes):
+- `POST /senhas` body: campo `categoria` → `prioridade` (enum `0` Normal / `1` Preferencial, mesmo encoding).
+- `GET /painel/{setorId}` payload: campo `categoria` (string) → `prioridade` em cada item da fila.
+- Fato `SenhaEmitida` / `AlertaSlaEstourado`: propriedade `Categoria` → `Prioridade` (event sourcing em memória; replay precisa do código atual).
+
+Mantido (não quebra): chaves de config `Fila.CategoriaOrdem`, `Fila.SlaPorCategoria`, `Tenants:{tenant}:CategoriaOrdem`/`SlaPorCategoria` e valores `Normal`/`Preferencial`; campo `categoria` do catálogo de **serviços** (`/servicos*`) continua sendo string `categoria`, sem relação com a senha.

@@ -4,22 +4,22 @@ namespace CqrsBifurcado.Domain;
 /// Domain Service: operação que envolve várias senhas (política da fila)
 /// e não pertence naturalmente a uma única entidade.
 /// </summary>
-public sealed class FilaDeAtendimento(ISenhaRepository senhas, IEnumerable<Categoria> ordemCategorias)
+public sealed class FilaDeAtendimento(ISenhaRepository senhas, IEnumerable<Prioridade> ordemPrioridades)
 {
     /// <summary>
-    /// Política customizável: ordem das categorias vem da configuração (CategoriaOrdem);
-    /// FIFO por emissão dentro da categoria. Extensão futura: strategy por regra.
+    /// Política customizável: ordem das prioridades vem da configuração (chave CategoriaOrdem);
+    /// FIFO por emissão dentro da prioridade. Extensão futura: strategy por regra.
     /// </summary>
     public async Task<Senha?> ProximaDaFila(Guid setorId, CancellationToken ct = default)
     {
         var todas = await senhas.SenhasDoSetor(setorId, ct);
         var elegiveis = todas.Where(s => s.Status == SenhaStatus.NaFila).ToList();
-        var ordem = ordemCategorias.ToList();
+        var ordem = ordemPrioridades.ToList();
 
         return elegiveis
             .OrderBy(s =>
             {
-                var idx = ordem.IndexOf(s.Categoria);
+                var idx = ordem.IndexOf(s.Prioridade);
                 return idx >= 0 ? idx : int.MaxValue;
             })
             .ThenBy(s => s.EmitidaEm)

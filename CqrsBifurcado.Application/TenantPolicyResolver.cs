@@ -26,7 +26,7 @@ public sealed class TenantPolicyResolver(
         var global = new FilaOptions
         {
             TimeoutChamadaSegundos = configuration.GetValue<int>("Fila:TimeoutChamadaSegundos", 30),
-            CategoriaOrdem = configuration.GetValue<List<Categoria>>("Fila:CategoriaOrdem") ?? new List<Categoria> { Categoria.Preferencial, Categoria.Normal },
+            CategoriaOrdem = configuration.GetValue<List<Prioridade>>("Fila:CategoriaOrdem") ?? new List<Prioridade> { Prioridade.Preferencial, Prioridade.Normal },
             SlaPorCategoria = configuration.GetSection("Fila:SlaPorCategoria").Get<Dictionary<string, int>>() ?? new Dictionary<string, int> { ["Normal"] = 900, ["Preferencial"] = 600 }
         };
 
@@ -35,7 +35,7 @@ public sealed class TenantPolicyResolver(
         {
             var ordemSec = tenantSection.GetSection("CategoriaOrdem").Get<List<string>>();
             if (ordemSec is { Count: > 0 })
-                global.CategoriaOrdem = ordemSec.Select(Enum.Parse<Categoria>).ToList();
+                global.CategoriaOrdem = ordemSec.Select(Enum.Parse<Prioridade>).ToList();
 
             var slaSec = tenantSection.GetSection("SlaPorCategoria").Get<Dictionary<string, int>>();
             if (slaSec is { Count: > 0 })

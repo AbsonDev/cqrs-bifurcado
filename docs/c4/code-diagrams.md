@@ -9,7 +9,7 @@ classDiagram
     class Senha {
         +Guid Id
         +Guid SetorId
-        +Categoria Categoria
+        +Prioridade Prioridade
         +int Numero
         +SenhaStatus Status
         +Guid? GuicheChamada

@@ -3,7 +3,7 @@ using MediatR;
 
 namespace CqrsBifurcado.Application.Commands;
 
-public sealed record EmitirSenhaCommand(Guid SetorId, Categoria Categoria) : IRequest<EmitirSenhaResult>;
+public sealed record EmitirSenhaCommand(Guid SetorId, Prioridade Prioridade) : IRequest<EmitirSenhaResult>;
 
 public sealed record EmitirSenhaResult(Guid SenhaId, int Numero);
 
@@ -18,7 +18,7 @@ public sealed class EmitirSenhaHandler(ISenhaRepository repository, ISetorReposi
         var todas = await repository.SenhasDoSetor(command.SetorId, ct);
         var numero = todas.Count == 0 ? 1 : todas.Max(s => s.Numero) + 1;
 
-        var senha = Senha.Emitir(command.SetorId, command.Categoria, numero);
+        var senha = Senha.Emitir(command.SetorId, command.Prioridade, numero);
         await repository.SaveAsync(senha, ct);
 
         return new EmitirSenhaResult(senha.Id, senha.Numero);

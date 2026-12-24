@@ -2,7 +2,7 @@ namespace CqrsBifurcado.Domain;
 
 public interface IDomainEvent;
 
-public sealed record SenhaEmitida(Guid SenhaId, Guid SetorId, Categoria Categoria, int Numero,
+public sealed record SenhaEmitida(Guid SenhaId, Guid SetorId, Prioridade Prioridade, int Numero,
     Guid? VinculadaA, DateTime EmitidaEm) : IDomainEvent;
 
 public sealed record SenhaChamada(Guid SenhaId, Guid GuicheId, DateTime ChamadaEm) : IDomainEvent;
@@ -17,4 +17,4 @@ public sealed record SenhaTransferida(Guid SenhaId, Guid SetorDestino, DateTime 
 
 public sealed record SenhaRetornouAFila(Guid SenhaId, DateTime RetornouEm) : IDomainEvent;
 
-public sealed record AlertaSlaEstourado(Guid SenhaId, Guid SetorId, Categoria Categoria, DateTime AlertadoEm) : IDomainEvent;
+public sealed record AlertaSlaEstourado(Guid SenhaId, Guid SetorId, Prioridade Prioridade, DateTime AlertadoEm) : IDomainEvent;
