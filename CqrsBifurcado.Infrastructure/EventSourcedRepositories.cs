@@ -4,14 +4,18 @@ namespace CqrsBifurcado.Infrastructure;
 
 public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISenhaRepository
 {
-    // índice setor -> ids das senhas (fix OCR low #3: evita reidratar TODAS as streams por consulta)
+    // índice setor -> ids das senhas: evita reidratar TODAS as streams por consulta
     private readonly Dictionary<Guid, List<Guid>> _senhasPorSetor = new();
+    private readonly object _indexLock = new();
 
     private void Indexar(Guid setorId, Guid senhaId)
     {
-        if (!_senhasPorSetor.TryGetValue(setorId, out var ids))
-            _senhasPorSetor[setorId] = ids = new List<Guid>();
-        if (!ids.Contains(senhaId)) ids.Add(senhaId);
+        lock (_indexLock)
+        {
+            if (!_senhasPorSetor.TryGetValue(setorId, out var ids))
+                _senhasPorSetor[setorId] = ids = new List<Guid>();
+            if (!ids.Contains(senhaId)) ids.Add(senhaId);
+        }
     }
 
     public Task<Senha?> GetAsync(Guid id, CancellationToken cancellationToken = default)
@@ -34,7 +38,9 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
     public Task<IReadOnlyList<Senha>> SenhasDoSetor(Guid setorId, CancellationToken cancellationToken = default)
     {
         var resultado = new List<Senha>();
-        var ids = _senhasPorSetor.TryGetValue(setorId, out var lista) ? lista : new List<Guid>();
+        List<Guid> ids;
+        lock (_indexLock)
+            ids = _senhasPorSetor.TryGetValue(setorId, out var lista) ? lista.ToList() : new List<Guid>();
 
         foreach (var id in ids)
         {
