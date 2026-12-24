@@ -8,10 +8,10 @@ public sealed class Agendamento : Aggregate
     public Guid UnidadeId { get; private set; }
     public string ClienteEmail { get; private set; } = null!;
     public DateTime DataHora { get; private set; }
-    public string Servico { get; private set; } = string.Empty;
+    public Guid ServicoId { get; private set; }
     public AgendamentoStatus Status { get; private set; }
 
-    public static Agendamento Marcar(Guid unidadeId, string clienteEmail, DateTime dataHora, string servico)
+    public static Agendamento Marcar(Guid unidadeId, string clienteEmail, DateTime dataHora, Guid servicoId)
     {
         if (string.IsNullOrWhiteSpace(clienteEmail) || !clienteEmail.Contains('@'))
             throw new InvalidOperationException("Email do cliente inválido.");
@@ -20,7 +20,7 @@ public sealed class Agendamento : Aggregate
             throw new InvalidOperationException("Data/hora deve ser futura.");
 
         var ag = new Agendamento();
-        ag.Emit(new AgendamentoMarcado(Guid.NewGuid(), unidadeId, clienteEmail.Trim(), dataHora, servico?.Trim() ?? string.Empty));
+        ag.Emit(new AgendamentoMarcado(Guid.NewGuid(), unidadeId, clienteEmail.Trim(), dataHora, servicoId));
         return ag;
     }
 
@@ -53,7 +53,7 @@ public sealed class Agendamento : Aggregate
                 UnidadeId = c.UnidadeId;
                 ClienteEmail = c.ClienteEmail;
                 DataHora = c.DataHora;
-                Servico = c.Servico;
+                ServicoId = c.ServicoId;
                 Status = AgendamentoStatus.Marcado;
                 break;
 

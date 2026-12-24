@@ -104,7 +104,7 @@ classDiagram
         +Guid UnidadeId
         +string ClienteEmail
         +DateTime DataHora
-        +string Servico
+        +Guid ServicoId
         +AgendamentoStatus Status
         +Marcar() Agendamento
         +Cancelar(agora)
