@@ -30,4 +30,24 @@ Contexto único neste repo: **Atendimento** (fila de atendimento). Termos consol
 | `chamadaAtual` | campo do painel: senha em `Chamada` no momento + código do guichê (`guicheCodigo`) |
 | lifecycle da senha | `NaFila` → `Chamada` → `EmAtendimento` → `Finalizada`; cancelada em `NaFila`/`Chamada`; timeout de chamada volta à fila até limite de rechamadas |
 | tenant | isolamento SaaS: streams `tenant|id`, header `X-Tenant`, roles por tenant (`Admin@{tenant}`/`Operador@{tenant}`) |
+| turno | escala do atendente (`Manha`/`Tarde`/`Noite`); um por turno, duplicata ou desescalar não-escalado é regra (`409`) |
+| totem | código único do guichê dentro do setor (ex.: P1/U1/M1) |
+| policy da fila | `FilaDeAtendimento`: ordem `CategoriaOrdem`, SLA `SlaPorCategoria`, limites configuráveis por tenant (`Tenants:{tenant}`) |
+| value objects | `Endereco` (logradouro/numero/cidade/UF/CEP), `Cnpj`, `ClienteEmail` (local@domínio), `Guiche`, `Turno` — regras neles, aggregate guarda identidades |
 | MediatR | biblioteca de mediator em processo que roteia commands/queries (ADR 0003) |
+
+## Fatos principais (`*Events.cs`)
+
+| Fato | Significado |
+|---|---|
+| `SenhaEmitida` | senha nasce `NaFila` com número sequencial por setor e prioridade |
+| `SenhaChamada` | guichê chama; senha vai a `Chamada`, guichê ocupado até liberar |
+| `AtendimentoIniciado`/`AtendimentoEncerrado` | comparecimento confirma chamada no mesmo guichê; ciclo `Chamada`→`EmAtendimento`→`Finalizada` |
+| `SenhaTransferida` | atendimento migra para outro setor (senha vinculada, limite 2 saltos) |
+| `SenhaCancelada` | desistência ou timeout (`Motivo`) |
+| `ServicoCadastrado`/`ServicoEditado`/`ServicoDesativado`/`ServicoReativado` | ciclo do catálogo |
+| `ClienteCadastrado` | cadastro público do cliente |
+| `EmpresaCriada` | onboarding da empresa/tenant |
+| `SetorCriado` | setor/unidade nasce com guichês e endereço |
+| `AtendenteCadastrado`/`AtendenteAlocado`/`AtendenteDesalocado`/`AtendenteEscalado`/`AtendenteDesescalado` | ciclo de alocação e escala |
+| `AgendamentoMarcado`/`AgendamentoCancelado`/`AgendamentoNoShow`/`AgendamentoAtendido` | ciclo do agendamento (`Marcado`/`Cancelado`/`NoShow`/`Atendido`) |
