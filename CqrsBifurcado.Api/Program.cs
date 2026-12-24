@@ -1,15 +1,19 @@
-using CqrsBifurcado.Api.Commands;
-using CqrsBifurcado.Api.Domain;
 using CqrsBifurcado.Api.Dispatchers;
-using CqrsBifurcado.Api.Persistence;
-using CqrsBifurcado.Api.Queries;
+using CqrsBifurcado.Application;
+using CqrsBifurcado.Application.Commands;
+using CqrsBifurcado.Application.Queries;
+using CqrsBifurcado.Application.ReadModels;
+using CqrsBifurcado.Domain;
+using CqrsBifurcado.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
-builder.Services.AddCqrs(typeof(Program).Assembly);
-builder.Services.AddSingleton<InMemoryOrderStore>();
-builder.Services.AddSingleton<OrderReadModel>();
+builder.Services.AddCqrs(typeof(CreateOrderHandler).Assembly);
+builder.Services.AddSingleton<IOrderRepository, InMemoryOrderStore>();
+builder.Services.AddSingleton<OrderReadModelProjection>();
+builder.Services.AddSingleton<IOrderReadModel>(sp => sp.GetRequiredService<OrderReadModelProjection>());
+builder.Services.AddSingleton<IOrderProjection>(sp => sp.GetRequiredService<OrderReadModelProjection>());
 
 var app = builder.Build();
 
@@ -24,7 +28,7 @@ app.MapPost("/orders", async (CreateOrderCommand command, ICommandDispatcher bus
 {
     try
     {
-        var result = await bus.Send(command); // CreateOrderResult
+        var result = await bus.Send(command);
         return Results.Created($"/orders/{result.OrderId}", result);
     }
     catch (InvalidOperationException ex)
@@ -35,7 +39,7 @@ app.MapPost("/orders", async (CreateOrderCommand command, ICommandDispatcher bus
 
 app.MapPost("/orders/{orderId:guid}/cancel", async (Guid orderId, ICommandDispatcher bus) =>
 {
-    var result = await bus.Send(new CancelOrderCommand(orderId)); // CancelOrderResult
+    var result = await bus.Send(new CancelOrderCommand(orderId));
     return result.Success ? Results.Ok(result) : Results.Conflict(result);
 });
 

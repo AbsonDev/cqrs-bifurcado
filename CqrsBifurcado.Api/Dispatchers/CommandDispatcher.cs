@@ -1,5 +1,5 @@
 using System.Reflection;
-using CqrsBifurcado.Api.Commands;
+using CqrsBifurcado.Application.Commands;
 
 namespace CqrsBifurcado.Api.Dispatchers;
 
@@ -8,9 +8,7 @@ public interface ICommandDispatcher
     Task<TResult> Send<TResult>(ICommand<TResult> command, CancellationToken ct = default);
 }
 
-/// <summary>
-/// Roteia o comando até o handler registrado. Sem MediatR: o padrão explícito.
-/// </summary>
+/// <summary>Roteia o comando até o handler registrado (camada de Application).</summary>
 public sealed class CommandDispatcher(IServiceProvider provider) : ICommandDispatcher
 {
     public async Task<TResult> Send<TResult>(ICommand<TResult> command, CancellationToken ct = default)
@@ -18,7 +16,7 @@ public sealed class CommandDispatcher(IServiceProvider provider) : ICommandDispa
         var handlerType = typeof(ICommandHandler<,>).MakeGenericType(command.GetType(), typeof(TResult));
         var handler = provider.GetRequiredService(handlerType);
 
-        var handle = handler.GetType().GetMethod(nameof(ICommandHandler<ICommand<object>, object>.HandleAsync),
+        var handle = handler.GetType().GetMethod("HandleAsync",
             BindingFlags.Public | BindingFlags.Instance)!;
 
         Task<TResult> task;
@@ -28,7 +26,6 @@ public sealed class CommandDispatcher(IServiceProvider provider) : ICommandDispa
         }
         catch (TargetInvocationException tie)
         {
-            // o handler falhou antes do primeiro await: desembrulha a exceção real
             throw tie.InnerException ?? tie;
         }
         return await task;

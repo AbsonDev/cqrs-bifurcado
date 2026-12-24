@@ -1,18 +1,17 @@
-using CqrsBifurcado.Api.Domain;
-using CqrsBifurcado.Api.Persistence;
+using CqrsBifurcado.Domain;
+using CqrsBifurcado.Application.ReadModels;
 
-namespace CqrsBifurcado.Api.Queries;
+namespace CqrsBifurcado.Application.Queries;
 
 public sealed record DashboardQuery() : IQuery<DashboardDto>;
 
-// agregados prontos para o painel, calculados sem joins
 public sealed record DashboardDto(int TotalOrders, decimal TotalRevenue, IReadOnlyDictionary<string, int> ByStatus);
 
-public sealed class DashboardHandler(OrderReadModel readModel) : IQueryHandler<DashboardQuery, DashboardDto>
+public sealed class DashboardHandler(IOrderReadModel readModel) : IQueryHandler<DashboardQuery, DashboardDto>
 {
     public Task<DashboardDto> HandleAsync(DashboardQuery query, CancellationToken ct = default)
     {
-        var rows = readModel.List();
+        var rows = readModel.Rows();
         var active = rows.Where(r => r.Status != OrderStatus.Cancelled.ToString()).ToList();
 
         var dto = new DashboardDto(

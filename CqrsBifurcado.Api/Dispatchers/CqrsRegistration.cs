@@ -1,15 +1,12 @@
 using System.Reflection;
-using CqrsBifurcado.Api.Commands;
-using CqrsBifurcado.Api.Queries;
+using CqrsBifurcado.Application.Commands;
+using CqrsBifurcado.Application.Queries;
 
 namespace CqrsBifurcado.Api.Dispatchers;
 
 public static class CqrsRegistration
 {
-    /// <summary>
-    /// Varre o assembly e registra todo handler de command/query no container.
-    /// O dispatcher resolve o handler pela interface genérica na hora da chamada.
-    /// </summary>
+    /// <summary>Varre o assembly de Application e registra todo handler de command/query.</summary>
     public static IServiceCollection AddCqrs(this IServiceCollection services, Assembly assembly)
     {
         foreach (var type in assembly.GetTypes().Where(t => t is { IsInterface: false, IsAbstract: false }))

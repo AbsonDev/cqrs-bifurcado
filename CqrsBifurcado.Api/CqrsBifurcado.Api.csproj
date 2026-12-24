@@ -10,4 +10,10 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\CqrsBifurcado.Domain\CqrsBifurcado.Domain.csproj" />
+    <ProjectReference Include="..\CqrsBifurcado.Application\CqrsBifurcado.Application.csproj" />
+    <ProjectReference Include="..\CqrsBifurcado.Infrastructure\CqrsBifurcado.Infrastructure.csproj" />
+  </ItemGroup>
+
 </Project>

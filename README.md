@@ -26,17 +26,10 @@ Requer o SDK .NET 11 (`net11.0`).
 ## Estrutura
 
 ```
-CqrsBifurcado.Api/
-├── Commands/          # intenções de escrita + handlers + regras de negócio
-│   ├── CreateOrder.cs
-│   └── CancelOrder.cs
-├── Queries/           # leituras puras + handlers + DTOs prontos pra tela
-│   ├── ListOrders.cs
-│   ├── GetOrderById.cs
-│   └── Dashboard.cs
-├── Dispatchers/       # roteia command/query até o handler (sem MediatR)
-├── Domain/            # entidade do lado da escrita (normalizada)
-└── Persistence/      # banco de escrita (normalizado) + modelo de leitura (denormalizado)
+CqrsBifurcado.Domain/          # núcleo: aggregate, value objects, eventos, repositório (interfaces)
+CqrsBifurcado.Application/     # casos de uso CQRS: commands/queries + handlers que orquestram
+CqrsBifurcado.Infrastructure/ # bancos em memória, projeção do modelo de leitura
+CqrsBifurcado.Api/             # borda: endpoints finos + dispatchers + DI (composition root)
 ```
 
 ## O que o exemplo mostra
@@ -57,7 +50,16 @@ CqrsBifurcado.Api/
 - `InMemoryOrderStore` guarda entidades normalizadas (lado da escrita)
 - `OrderReadModel` mantém linhas denormalizadas por tela (lado da leitura)
 
-Quando um command executa, projeta o novo estado no modelo de leitura (`readModel.Apply(order)`). Numa aplicação real essa sincronia viria de eventos (Event Sourcing, fila, broker) — aqui é síncrona em memória só para manter o exemplo enxuto.
+Quando um command executa, o application service publica um **evento de domínio** (`OrderCreatedEvent`, `OrderCancelledEvent`) e a projeção denormaliza o modelo de leitura a partir dele. Aqui é síncrono em memória; numa aplicação real os eventos iriam para fila/broker (event sourcing, outbox).
+
+## Clean Architecture + DDD no exemplo
+
+**Regra de dependência: tudo aponta para o centro.** O `Domain` não referencia nada; `Application` depende só do `Domain`; `Infrastructure` e `Api` dependem das camadas internas.
+
+- **Domain** — aggregate `Order` (raiz única, invariantes no factory `Create` e na transição `Cancel`), value objects `CustomerName`/`OrderItem` (validam na criação), interface `IOrderRepository` com intenção de domínio, eventos de domínio como fatos concluídos (`OrderCreatedEvent`, `OrderCancelledEvent`).
+- **Application** — os handlers CQRS são application services: traduzem o payload da borda para value objects, chamam o aggregate, persistem pelo repositório e publicam os eventos. As queries leem só o modelo de leitura (`IOrderReadModel`), sem tocar no lado da escrita.
+- **Infrastructure** — implementa o repositório em memória e a projeção `OrderReadModelProjection`, que consome os eventos de domínio e denormaliza o modelo de leitura.
+- **Api** — endpoints finos que delegam aos dispatchers; composition root (registro de DI) só aqui.
 
 ## Testando com curl
 

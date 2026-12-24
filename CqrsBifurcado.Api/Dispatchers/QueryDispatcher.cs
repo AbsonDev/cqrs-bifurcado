@@ -1,5 +1,5 @@
 using System.Reflection;
-using CqrsBifurcado.Api.Queries;
+using CqrsBifurcado.Application.Queries;
 
 namespace CqrsBifurcado.Api.Dispatchers;
 
@@ -8,9 +8,7 @@ public interface IQueryDispatcher
     Task<TResult> Execute<TResult>(IQuery<TResult> query, CancellationToken ct = default);
 }
 
-/// <summary>
-/// Roteia a consulta até o handler registrado.
-/// </summary>
+/// <summary>Roteia a consulta até o handler registrado.</summary>
 public sealed class QueryDispatcher(IServiceProvider provider) : IQueryDispatcher
 {
     public async Task<TResult> Execute<TResult>(IQuery<TResult> query, CancellationToken ct = default)
@@ -18,7 +16,7 @@ public sealed class QueryDispatcher(IServiceProvider provider) : IQueryDispatche
         var handlerType = typeof(IQueryHandler<,>).MakeGenericType(query.GetType(), typeof(TResult));
         var handler = provider.GetRequiredService(handlerType);
 
-        var handle = handler.GetType().GetMethod(nameof(IQueryHandler<IQuery<object>, object>.HandleAsync),
+        var handle = handler.GetType().GetMethod("HandleAsync",
             BindingFlags.Public | BindingFlags.Instance)!;
 
         Task<TResult> task;
@@ -28,7 +26,6 @@ public sealed class QueryDispatcher(IServiceProvider provider) : IQueryDispatche
         }
         catch (TargetInvocationException tie)
         {
-            // o handler falhou antes do primeiro await: desembrulha a exceção real
             throw tie.InnerException ?? tie;
         }
         return await task;
