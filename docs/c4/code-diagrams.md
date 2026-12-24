@@ -114,3 +114,19 @@ classDiagram
         <<enum>> Marcado, Confirmado, Cancelado, NoShow, Atendido
     }
 ```
+
+## Serviço (catálogo)
+
+```mermaid
+classDiagram
+    class Servico {
+        +Guid Id
+        +Guid UnidadeId
+        +string Nome
+        +int DuracaoMinutos
+        +Cadastrar() Servico
+    }
+    class ServicoCadastrado
+    Servico "1" --> "*" ServicoCadastrado : emite
+    Agendamento "1" --> "1" Servico : servicoId
+```
