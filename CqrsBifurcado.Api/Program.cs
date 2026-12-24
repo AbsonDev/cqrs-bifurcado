@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Net.Http.Headers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
@@ -11,6 +13,7 @@ using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using CqrsBifurcado.Api;
 using CqrsBifurcado.Api.Behaviors;
+using CqrsBifurcado.Api.Mcp;
 using CqrsBifurcado.Api.Jobs;
 using CqrsBifurcado.Application;
 using MediatR;
@@ -18,6 +21,9 @@ using CqrsBifurcado.Application.Commands;
 using CqrsBifurcado.Application.Queries;
 using CqrsBifurcado.Domain;
 using CqrsBifurcado.Infrastructure;
+using ModelContextProtocol.AspNetCore;
+using ModelContextProtocol.AspNetCore.Authentication;
+using ModelContextProtocol.Server;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -109,12 +115,18 @@ builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
+    o.AddPolicy(McpAuth.PolicyBase, policy => policy
+        .RequireAuthenticatedUser()
+        .AddAuthenticationSchemes(McpAuth.Scheme)
+        .RequireAssertion(context => context.User.FindAll("scope")
+            .SelectMany(claim => (claim.Value ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Contains(McpAuth.PolicyBase)));
 });
 builder.Services.AddAuthentication(o =>
 {
     o.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
     o.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    o.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    o.DefaultChallengeScheme = McpAuthenticationDefaults.AuthenticationScheme;
 }).AddJwtBearer(o =>
     {
         o.TokenValidationParameters = new TokenValidationParameters
@@ -126,7 +138,9 @@ builder.Services.AddAuthentication(o =>
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
                 ObterChaveJwt(builder.Configuration)))
         };
-    });
+    })
+  .AddJwtBearer(McpAuth.Scheme, o => McpAuth.ConfigureJwtBearer(o, builder.Configuration))
+  .AddMcp(options => McpAuth.ConfigureResourceMetadata(options, builder.Configuration));
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly);
@@ -136,7 +150,7 @@ builder.Services.AddScoped<TenantContext>();
 builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
 builder.Services.AddScoped<ITenantAccessor>(sp => sp.GetRequiredService<TenantContext>());
 builder.Services.AddScoped<ITenantPolicyResolver, TenantPolicyResolver>();
-builder.Services.AddSingleton<IClock>(SystemClock.Instancia);
+builder.Services.AddSingleton<IClock>(CqrsBifurcado.Domain.SystemClock.Instancia);
 builder.Services.AddScoped<IPainelReadModel>(sp =>
 {
     var store = sp.GetRequiredService<InMemoryEventStore>();
@@ -175,6 +189,24 @@ builder.Services.AddScoped<IClienteRepository, EventSourcedClienteRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 builder.Services.AddHostedService<FilaAgendaJob>();
+
+// ─── MCP server (Streamable HTTP stateless) ────────────────────────────
+const string McpProtocolHeader = "MCP-Protocol-Version";
+var mcpCorsOrigins = builder.Configuration.GetSection("MCP:CorsOrigins").Get<string[]>()
+    ?? ["https://claude.ai", "https://chatgpt.com", "https://vscode.dev", "http://localhost"];
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("McpBrowserClient", policy =>
+    {
+        policy.WithOrigins(mcpCorsOrigins)
+            .WithMethods("POST")
+            .WithHeaders(HeaderNames.ContentType, HeaderNames.Authorization, McpProtocolHeader)
+            .WithExposedHeaders(HeaderNames.WWWAuthenticate);
+    });
+});
+builder.Services.AddMcpServer()
+    .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
+    .WithToolsFromAssembly();
 
 var app = builder.Build();
 
@@ -265,13 +297,32 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Demo"))
 
 app.Use(async (context, next) =>
 {
-    var tenant = context.Request.Headers["X-Tenant"].FirstOrDefault();
-    if (string.IsNullOrWhiteSpace(tenant)) tenant = "default";
-    var tc = context.RequestServices.GetRequiredService<TenantContext>();
-    tc.TenantId = tenant.Trim();
+    // /mcp leva tenant exclusivamente do access token: header X-Tenant nao existe la.
+    if (!context.Request.Path.StartsWithSegments("/mcp"))
+    {
+        var tenant = context.Request.Headers["X-Tenant"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(tenant)) tenant = "default";
+        var tc = context.RequestServices.GetRequiredService<TenantContext>();
+        tc.TenantId = tenant.Trim();
+    }
     await next();
 });
 
+app.UseCors();
+// DNS rebinding: browser requests de outras origens sao rejeitadas no /mcp (espec Streamable HTTP).
+app.Use(async (context, next) =>
+{
+    var origin = context.Request.Headers.Origin.ToString();
+    if (origin.Length > 0 && context.Request.Path.StartsWithSegments("/mcp")
+        && !mcpCorsOrigins.Contains(origin))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    await next();
+});
+
+app.UseMcpScopeGate();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -279,7 +330,7 @@ app.Use(async (context, next) =>
 {
     var endpoint = context.GetEndpoint();
     var allowAnon = endpoint?.Metadata.GetMetadata<IAllowAnonymous>() is not null;
-    if (!allowAnon && context.User.Identity?.IsAuthenticated == true)
+    if (!allowAnon && context.User.Identity?.IsAuthenticated == true && !context.Request.Path.StartsWithSegments("/mcp"))
     {
         var tokenTenant = context.User.FindFirst("tenant")?.Value;
         var headerTenant = context.Request.Headers["X-Tenant"].FirstOrDefault() ?? "default";
@@ -318,6 +369,25 @@ app.Use(async (context, next) =>
     }
     await next();
 });
+
+// /mcp: tenant exclusivamente do claim do access token; nunca header, nunca fallback default silencioso.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/mcp") && context.User.Identity?.IsAuthenticated == true)
+    {
+        var tenant = context.User.FindFirst(McpAuthEvents.TenantClaim)?.Value;
+        if (string.IsNullOrWhiteSpace(tenant))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.ChallengeAsync(McpAuth.Scheme);
+            return;
+        }
+        var tc = context.RequestServices.GetRequiredService<TenantContext>();
+        tc.TenantId = tenant.Trim();
+    }
+    await next();
+});
+
 
 // ─── COMMANDS ──────────────────────────────────────────────────────
 
@@ -827,6 +897,15 @@ static string DummyToken()
     Random.Shared.NextBytes(bytes);
     return Convert.ToBase64String(bytes);
 }
+
+// ─── MCP Streamable HTTP ─────────────────────────────────────────────
+app.MapMcp("/mcp")
+    .RequireAuthorization(McpAuth.PolicyBase)
+    .RequireCors("McpBrowserClient");
+
+// só 2026-07-28: GET/DELETE do endpoint MCP -> 405 (espec Streamable HTTP, revisões anteriores).
+app.MapGet("/mcp", () => Results.StatusCode(StatusCodes.Status405MethodNotAllowed)).AllowAnonymous();
+app.MapDelete("/mcp", () => Results.StatusCode(StatusCodes.Status405MethodNotAllowed)).AllowAnonymous();
 
 app.Run();
 

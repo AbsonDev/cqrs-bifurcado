@@ -1,0 +1,25 @@
+services:
+  keycloak-mcp:
+    image: quay.io/keycloak/keycloak:26.8.4
+    container_name: keycloak-mcp
+    command:
+      - start-dev
+      - --import-realm
+      - --spi-client-policy-executor-client-id-metadata-document-min-cache-time=600
+      - --spi-client-policy-executor-client-id-metadata-document-max-cache-time=86400
+      - --spi-client-policy-executor-client-id-metadata-document-upper-limit-metadata-bytes=10000
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin123
+      KC_FEATURES: cimd,resource-indicators
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./realm-mcp.json:/opt/keycloak/data/import/realm-mcp.json:ro
+      - ./themes/mcp-empresa:/opt/keycloak/themes/mcp-empresa:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/realms/mcp/.well-known/openid-configuration"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
