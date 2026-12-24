@@ -7,7 +7,7 @@ public sealed record EmitirSenhaCommand(Guid SetorId, Prioridade Prioridade) : I
 
 public sealed record EmitirSenhaResult(Guid SenhaId, int Numero);
 
-public sealed class EmitirSenhaHandler(ISenhaRepository repository, ISetorRepository setores, IFilaDeAtendimento fila)
+public sealed class EmitirSenhaHandler(ISenhaRepository repository, ISetorRepository setores, IFilaDeAtendimento fila, IClock relogio)
     : IRequestHandler<EmitirSenhaCommand, EmitirSenhaResult>
 {
     public async Task<EmitirSenhaResult> Handle(EmitirSenhaCommand command, CancellationToken ct = default)
@@ -17,7 +17,7 @@ public sealed class EmitirSenhaHandler(ISenhaRepository repository, ISetorReposi
 
         var numero = await fila.ProximoNumero(command.SetorId, ct);
 
-        var senha = Senha.Emitir(command.SetorId, command.Prioridade, numero);
+        var senha = Senha.Emitir(command.SetorId, command.Prioridade, numero, relogio: relogio);
         await repository.SaveAsync(senha, ct);
 
         return new EmitirSenhaResult(senha.Id, senha.Numero);

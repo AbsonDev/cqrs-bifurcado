@@ -180,7 +180,7 @@ public sealed class InvariantesDominioTests
     public void ServicoInativo_Cancelar_ThrowsAntesDoEmit()
     {
         var ag = AgendamentoMarcado(Guid.NewGuid());
-        var ex = Assert.Throws<RegraDeNegocioException>(() => ag.Cancelar(DateTime.UtcNow, servicoAtivo: false));
+        var ex = Assert.Throws<RegraDeNegocioException>(() => ag.Cancelar(DateTime.UtcNow, servicoAtivo: false, 120));
         Assert.Contains("Serviço desativado", ex.Message);
         Assert.Single(ag.Changes);
         Assert.IsType<AgendamentoMarcado>(ag.Changes[0]);
@@ -199,7 +199,7 @@ public sealed class InvariantesDominioTests
     {
         var unidade = Guid.NewGuid();
         var ag = Agendamento.Marcar(unidade, Guid.NewGuid(), DateTime.UtcNow.AddMinutes(30), Guid.NewGuid());
-        var ex = Assert.Throws<RegraDeNegocioException>(() => ag.Cancelar(DateTime.UtcNow, servicoAtivo: true));
+        var ex = Assert.Throws<RegraDeNegocioException>(() => ag.Cancelar(DateTime.UtcNow, servicoAtivo: true, 120));
         Assert.Contains("antecedência", ex.Message);
     }
 

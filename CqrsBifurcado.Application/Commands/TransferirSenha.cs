@@ -7,7 +7,7 @@ public sealed record TransferirSenhaCommand(Guid SenhaId, Guid SetorDestino) : I
 
 public sealed record TransferirSenhaResult(Guid NovaSenhaId, int Numero);
 
-public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRepository setores, IFilaDeAtendimento fila)
+public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRepository setores, IFilaDeAtendimento fila, IClock relogio)
     : IRequestHandler<TransferirSenhaCommand, TransferirSenhaResult>
 {
     public async Task<TransferirSenhaResult> Handle(TransferirSenhaCommand command, CancellationToken ct = default)
@@ -20,7 +20,7 @@ public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRe
 
         await fila.GarantirLimiteTransferencias(senha.Id, ct);
 
-        senha.Transferir(command.SetorDestino);
+        senha.Transferir(command.SetorDestino, relogio);
         var fatos = senha.Changes.ToList();
         await repository.SaveAsync(senha, ct);
 
@@ -28,7 +28,7 @@ public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRe
             ?? throw new InvalidOperationException("Fato de transferência ausente.");
         var numero = await fila.ProximoNumero(command.SetorDestino, ct);
 
-        var nova = Senha.Emitir(command.SetorDestino, senha.Prioridade, numero, vinculadaA: senha.Id);
+        var nova = Senha.Emitir(command.SetorDestino, senha.Prioridade, numero, vinculadaA: senha.Id, relogio: relogio);
         await repository.SaveAsync(nova, ct);
 
         return new TransferirSenhaResult(nova.Id, nova.Numero);

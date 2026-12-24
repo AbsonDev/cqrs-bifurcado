@@ -15,22 +15,22 @@ public sealed class Senha : Aggregate, ISenhaOrdenavel
     public int ReChamadas { get; private set; }
     public bool SlaAlertado { get; private set; }
 
-    public static Senha Emitir(Guid setorId, Prioridade prioridade, int numero, Guid? vinculadaA = null)
+    public static Senha Emitir(Guid setorId, Prioridade prioridade, int numero, Guid? vinculadaA = null, IClock? relogio = null)
     {
         var senha = new Senha();
-        senha.Emit(new SenhaEmitida(Guid.NewGuid(), setorId, prioridade, numero, vinculadaA, DateTime.UtcNow));
+        senha.Emit(new SenhaEmitida(Guid.NewGuid(), setorId, prioridade, numero, vinculadaA, Relogio.AgoraDe(relogio)));
         return senha;
     }
 
-    public void Chamar(Guid guicheId)
+    public void Chamar(Guid guicheId, IClock? relogio = null)
     {
         if (Status != SenhaStatus.NaFila)
             throw new RegraDeNegocioException($"Senha {Numero} não está na fila.");
 
-        Emit(new SenhaChamada(Id, guicheId, DateTime.UtcNow));
+        Emit(new SenhaChamada(Id, guicheId, Relogio.AgoraDe(relogio)));
     }
 
-    public void IniciarAtendimento(Guid guicheId)
+    public void IniciarAtendimento(Guid guicheId, IClock? relogio = null)
     {
         if (Status != SenhaStatus.Chamada)
             throw new RegraDeNegocioException($"Senha {Numero} não está chamada.");
@@ -38,44 +38,43 @@ public sealed class Senha : Aggregate, ISenhaOrdenavel
         if (GuicheChamada != guicheId)
             throw new RegraDeNegocioException("Comparecimento deve ser no guichê que chamou.");
 
-        Emit(new AtendimentoIniciado(Id, guicheId, DateTime.UtcNow));
+        Emit(new AtendimentoIniciado(Id, guicheId, Relogio.AgoraDe(relogio)));
     }
 
-    public void Encerrar()
+    public void Encerrar(IClock? relogio = null)
     {
         if (Status != SenhaStatus.EmAtendimento)
             throw new RegraDeNegocioException($"Senha {Numero} não está em atendimento.");
 
-        Emit(new AtendimentoEncerrado(Id, DateTime.UtcNow));
+        Emit(new AtendimentoEncerrado(Id, Relogio.AgoraDe(relogio)));
     }
 
-    public void Transferir(Guid setorDestino)
+    public void Transferir(Guid setorDestino, IClock? relogio = null)
     {
         if (Status != SenhaStatus.EmAtendimento)
             throw new RegraDeNegocioException($"Senha {Numero} não está em atendimento.");
 
-        Emit(new AtendimentoEncerrado(Id, DateTime.UtcNow));
-        Emit(new SenhaTransferida(Id, setorDestino, DateTime.UtcNow));
+        var agora = Relogio.AgoraDe(relogio);
+        Emit(new AtendimentoEncerrado(Id, agora));
+        Emit(new SenhaTransferida(Id, setorDestino, agora));
     }
 
-    public void Desistir()
+    public void Desistir(IClock? relogio = null)
     {
         if (Status is not (SenhaStatus.NaFila or SenhaStatus.Chamada))
             throw new RegraDeNegocioException($"Senha {Numero} não pode desistir agora.");
 
-        Emit(new SenhaCancelada(Id, DateTime.UtcNow, Motivo: "Desistencia"));
+        Emit(new SenhaCancelada(Id, Relogio.AgoraDe(relogio), Motivo: "Desistencia"));
     }
 
-    public const int CiclosMaximosRechamadas = 2;
-
     /// <summary>Timeout de chamada: sem comparecimento, volta pra fila (até o limite de ciclos).</summary>
-    public void VerificarTimeout(DateTime agora, TimeSpan limite)
+    public void VerificarTimeout(DateTime agora, TimeSpan limite, int ciclosMaximosRechamadas)
     {
         if (Status != SenhaStatus.Chamada) return;
         if (agora - UltimaChamadaEm <= limite) return;
 
         var proximoCiclo = ReChamadas + 1;
-        if (proximoCiclo > CiclosMaximosRechamadas)
+        if (proximoCiclo > ciclosMaximosRechamadas)
         {
             Emit(new SenhaCancelada(Id, agora, Motivo: "TimeoutAutoCancel"));
             return;

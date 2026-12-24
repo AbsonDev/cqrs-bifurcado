@@ -23,4 +23,10 @@ public sealed class FilaOptions
 
     /// <summary>Teto de agendamentos ativos por horário (capacidade da unidade), config Fila:TetoAgendamentosPorHorario.</summary>
     public int TetoAgendamentosPorHorario { get; set; } = 5;
+
+    /// <summary>Antecedência mínima para cancelar agendamento, minutos; config Fila:CancelamentoAntecedenciaMinutos (padrão 120 = mesmo limite hardcoded de 2h).</summary>
+    public int CancelamentoAntecedenciaMinutos { get; set; } = 120;
+
+    /// <summary>Ciclos de rechamada antes do cancelamento automático por timeout de chamada; config Fila:CiclosMaximosRechamadas.</summary>
+    public int CiclosMaximosRechamadas { get; set; } = 2;
 }

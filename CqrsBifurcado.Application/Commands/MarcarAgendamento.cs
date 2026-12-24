@@ -12,7 +12,8 @@ public sealed class MarcarAgendamentoHandler(
     IClienteRepository clientes,
     ISetorRepository setores,
     IServicoRepository servicos,
-    ITenantPolicyResolver policies) : IRequestHandler<MarcarAgendamentoCommand, MarcarAgendamentoResult>
+    ITenantPolicyResolver policies,
+    IClock relogio) : IRequestHandler<MarcarAgendamentoCommand, MarcarAgendamentoResult>
 {
     public async Task<MarcarAgendamentoResult> Handle(MarcarAgendamentoCommand command, CancellationToken ct = default)
     {
@@ -32,7 +33,7 @@ public sealed class MarcarAgendamentoHandler(
         if (ativos >= teto)
             throw new RegraDeNegocioException("Lotação de agendamentos no horário.");
 
-        var agendamento = Agendamento.Marcar(command.UnidadeId, command.ClienteId, command.DataHora, command.ServicoId);
+        var agendamento = Agendamento.Marcar(command.UnidadeId, command.ClienteId, command.DataHora, command.ServicoId, relogio);
         await agenda.SaveAsync(agendamento, ct);
 
         return new MarcarAgendamentoResult(agendamento.Id);

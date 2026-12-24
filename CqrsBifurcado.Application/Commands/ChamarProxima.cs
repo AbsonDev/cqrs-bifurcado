@@ -10,7 +10,8 @@ public sealed record ChamarProximaResult(Guid SenhaId, int Numero, Guid GuicheId
 public sealed class ChamarProximaHandler(
     ISenhaRepository senhas,
     ISetorRepository setores,
-    IFilaDeAtendimento fila) : IRequestHandler<ChamarProximaCommand, ChamarProximaResult>
+    IFilaDeAtendimento fila,
+    IClock relogio) : IRequestHandler<ChamarProximaCommand, ChamarProximaResult>
 {
     public async Task<ChamarProximaResult> Handle(ChamarProximaCommand command, CancellationToken ct = default)
     {
@@ -21,12 +22,12 @@ public sealed class ChamarProximaHandler(
             throw new RegraDeNegocioException("Guichê não pertence ao setor.");
 
         await fila.GarantirGuicheLivre(command.GuicheId, ct);
-        await fila.GarantirSemAgendadoDevido(command.SetorId, DateTime.UtcNow, ct);
+        await fila.GarantirSemAgendadoDevido(command.SetorId, relogio.Agora(), ct);
 
         var senha = await fila.ProximaDaFila(command.SetorId, ct);
         if (senha is null) throw new FilaVaziaException();
 
-        senha.Chamar(command.GuicheId);
+        senha.Chamar(command.GuicheId, relogio);
         await senhas.SaveAsync(senha, ct);
 
         return new ChamarProximaResult(senha.Id, senha.Numero, command.GuicheId);

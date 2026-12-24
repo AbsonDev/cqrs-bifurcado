@@ -7,7 +7,7 @@ public sealed record EncerrarAtendimentoCommand(Guid SenhaId) : IRequest<Encerra
 
 public sealed record EncerrarAtendimentoResult(Guid SenhaId);
 
-public sealed class EncerrarAtendimentoHandler(ISenhaRepository repository)
+public sealed class EncerrarAtendimentoHandler(ISenhaRepository repository, IClock relogio)
     : IRequestHandler<EncerrarAtendimentoCommand, EncerrarAtendimentoResult>
 {
     public async Task<EncerrarAtendimentoResult> Handle(EncerrarAtendimentoCommand command, CancellationToken ct = default)
@@ -15,7 +15,7 @@ public sealed class EncerrarAtendimentoHandler(ISenhaRepository repository)
         var senha = await repository.GetAsync(command.SenhaId, ct)
             ?? throw new InvalidOperationException("Senha não encontrada.");
 
-        senha.Encerrar();
+        senha.Encerrar(relogio);
         await repository.SaveAsync(senha, ct);
 
         return new EncerrarAtendimentoResult(senha.Id);

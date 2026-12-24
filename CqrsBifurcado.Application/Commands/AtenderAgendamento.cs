@@ -7,7 +7,7 @@ public sealed record AtenderAgendamentoCommand(Guid AgendamentoId) : IRequest<At
 
 public sealed record AtenderAgendamentoResult(Guid AgendamentoId);
 
-public sealed class AtenderAgendamentoHandler(IAgendamentoRepository agenda, IServicoRepository servicos)
+public sealed class AtenderAgendamentoHandler(IAgendamentoRepository agenda, IServicoRepository servicos, IClock relogio)
     : IRequestHandler<AtenderAgendamentoCommand, AtenderAgendamentoResult>
 {
     public async Task<AtenderAgendamentoResult> Handle(AtenderAgendamentoCommand command, CancellationToken ct = default)
@@ -18,7 +18,7 @@ public sealed class AtenderAgendamentoHandler(IAgendamentoRepository agenda, ISe
         var servico = await servicos.GetAsync(agendamento.ServicoId, ct);
         var servicoAtivo = servico is not null && servico.Ativo;
 
-        agendamento.Atender(DateTime.UtcNow, servicoAtivo);
+        agendamento.Atender(relogio.Agora(), servicoAtivo);
         await agenda.SaveAsync(agendamento, ct);
 
         return new AtenderAgendamentoResult(agendamento.Id);

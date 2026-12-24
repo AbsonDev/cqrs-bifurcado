@@ -12,17 +12,18 @@ public sealed record VerificarFilaCommand() : IRequest<Unit>;
 
 public sealed class VerificarFilaHandler(
     ISenhaRepository repository,
-    ITenantPolicyResolver policies) : IRequestHandler<VerificarFilaCommand, Unit>
+    ITenantPolicyResolver policies,
+    IClock relogio) : IRequestHandler<VerificarFilaCommand, Unit>
 {
     public async Task<Unit> Handle(VerificarFilaCommand command, CancellationToken ct = default)
     {
         var opts = policies.ParaTenant();
-        var agora = DateTime.UtcNow;
+        var agora = relogio.Agora();
 
         var chamadas = await repository.SenhasEmStatus(SenhaStatus.Chamada, ct);
         foreach (var senha in chamadas)
         {
-            senha.VerificarTimeout(agora, TimeSpan.FromSeconds(opts.TimeoutChamadaSegundos));
+            senha.VerificarTimeout(agora, TimeSpan.FromSeconds(opts.TimeoutChamadaSegundos), opts.CiclosMaximosRechamadas);
             if (senha.Changes.Count > 0)
                 await repository.SaveAsync(senha, ct);
         }

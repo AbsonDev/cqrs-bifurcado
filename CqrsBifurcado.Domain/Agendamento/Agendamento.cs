@@ -11,9 +11,9 @@ public sealed class Agendamento : Aggregate
     public Guid ServicoId { get; private set; }
     public AgendamentoStatus Status { get; private set; }
 
-    public static Agendamento Marcar(Guid unidadeId, Guid clienteId, DateTime dataHora, Guid servicoId)
+    public static Agendamento Marcar(Guid unidadeId, Guid clienteId, DateTime dataHora, Guid servicoId, IClock? relogio = null)
     {
-        if (dataHora <= DateTime.UtcNow)
+        if (dataHora <= Relogio.AgoraDe(relogio))
             throw new InvalidOperationException("Data/hora deve ser futura.");
 
         var ag = new Agendamento();
@@ -21,7 +21,7 @@ public sealed class Agendamento : Aggregate
         return ag;
     }
 
-    public void Cancelar(DateTime agora, bool servicoAtivo)
+    public void Cancelar(DateTime agora, bool servicoAtivo, int cancelamentoAntecedenciaMinutos)
     {
         if (!servicoAtivo)
             throw new RegraDeNegocioException("Serviço desativado ou inexistente.");
@@ -30,8 +30,8 @@ public sealed class Agendamento : Aggregate
             throw new RegraDeNegocioException("Agendamento não pode ser cancelado.");
 
         var antecedencia = DataHora - agora;
-        if (antecedencia < TimeSpan.FromHours(2))
-            throw new RegraDeNegocioException("Cancelamento fora da antecedência mínima de 2h.");
+        if (antecedencia < TimeSpan.FromMinutes(cancelamentoAntecedenciaMinutos))
+            throw new RegraDeNegocioException($"Cancelamento fora da antecedência mínima de {cancelamentoAntecedenciaMinutos}min.");
 
         Emit(new AgendamentoCancelado(Id, agora));
     }

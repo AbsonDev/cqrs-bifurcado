@@ -136,6 +136,7 @@ builder.Services.AddScoped<TenantContext>();
 builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
 builder.Services.AddScoped<ITenantAccessor>(sp => sp.GetRequiredService<TenantContext>());
 builder.Services.AddScoped<ITenantPolicyResolver, TenantPolicyResolver>();
+builder.Services.AddSingleton<IClock>(SystemClock.Instancia);
 builder.Services.AddScoped<IPainelReadModel>(sp =>
 {
     var store = sp.GetRequiredService<InMemoryEventStore>();
@@ -325,6 +326,10 @@ app.MapPost("/senhas", async (EmitirSenhaCommand command, IMediator mediator) =>
     {
         var result = await mediator.Send(command);
         return Results.Created($"/senhas/{result.SenhaId}", result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
     }
     catch (InvalidOperationException ex)
     {
