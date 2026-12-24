@@ -11,6 +11,12 @@ cd CqrsBifurcado.Api
 dotnet run --urls http://localhost:5099
 ```
 
+Pra postmortem sem re-run, teie o log do servidor:
+
+```bash
+dotnet run --urls http://localhost:5099 2>&1 | tee /tmp/api.log
+```
+
 Requer o SDK .NET 11 (`net11.0`). Setores e guichês são seedados na startup (`Caixa` com 2 guichês, `Suporte` com 1).
 
 ## Endpoints

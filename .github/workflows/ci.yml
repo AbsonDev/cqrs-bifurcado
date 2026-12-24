@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build
+        run: dotnet build CqrsBifurcado.Api/CqrsBifurcado.Api.csproj
+
+      - name: Format
+        run: dotnet format --verify-no-changes
+
+      - name: Banned async-blocking API
+        run: |
+          if grep -rnE 'GetAwaiter\(\)\.GetResult\(\)|\.Wait\(\)|\.Result' --include='*.cs' CqrsBifurcado.Api CqrsBifurcado.Application CqrsBifurcado.Domain CqrsBifurcado.Infrastructure; then
+            echo "::error::API assíncrona bloqueante encontrada"
+            exit 1
+          fi
+
+      - name: One file-scoped namespace per file
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            n=$(grep -c '^namespace' "$f" || true)
+            if [ "$n" -gt 1 ]; then
+              echo "::error::$f tem $n declaracoes namespace"
+              fail=1
+            fi
+          done < <(find CqrsBifurcado.Api CqrsBifurcado.Application CqrsBifurcado.Domain CqrsBifurcado.Infrastructure -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*')
+          exit $fail
