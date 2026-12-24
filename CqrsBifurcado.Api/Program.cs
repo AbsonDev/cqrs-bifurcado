@@ -163,6 +163,7 @@ builder.Services.AddScoped<IAtendenteReadModel>(sp =>
 });
 builder.Services.AddScoped<IAtendenteRepository, EventSourcedAtendenteRepository>();
 builder.Services.AddScoped<IAgendamentoRepository, EventSourcedAgendamentoRepository>();
+builder.Services.AddScoped<IServicoRepository, EventSourcedServicoRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -240,7 +241,8 @@ app.Use(async (context, next) =>
         var roleTenant = (string prefix) => roles.Contains($"{prefix}@{headerTenant}");
 
         var pedeAdmin = context.Request.Path.StartsWithSegments("/atendentes")
-            || context.Request.Path.StartsWithSegments("/empresas");
+            || context.Request.Path.StartsWithSegments("/empresas")
+            || context.Request.Path.StartsWithSegments("/servicos");
         var pedeOperador = context.Request.Path.StartsWithSegments("/senhas")
             || context.Request.Path.StartsWithSegments("/guiches")
             || context.Request.Path.StartsWithSegments("/agendamentos");
@@ -652,6 +654,25 @@ app.MapPost("/agendamentos/{agendamentoId:guid}/atender", async (Guid agendament
 
 
 
+
+app.MapPost("/servicos", async (CadastrarServicoCommand command, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(command);
+        return Results.Created($"/servicos/{result.ServicoId}", result);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapGet("/servicos", async (IServicoRepository servicos) =>
+{
+    var lista = await servicos.ListarDoTenant(null);
+    return Results.Ok(lista.Select(s => new { s.Id, s.UnidadeId, s.Nome, s.DuracaoMinutos }));
+});
 
 static string ObterChaveJwt(IConfiguration config)
 {
