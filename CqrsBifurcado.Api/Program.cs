@@ -14,6 +14,10 @@ using CqrsBifurcado.Evento.OperacaoPortaria.Infrastructure;
 using CqrsBifurcado.Evento.Credenciamento.Application.Commands;
 using CqrsBifurcado.Evento.Credenciamento.Domain;
 using CqrsBifurcado.Evento.Credenciamento.Infrastructure;
+using CqrsBifurcado.Banco.Application;
+using CqrsBifurcado.Banco.Application.Commands;
+using CqrsBifurcado.Banco.Domain;
+using CqrsBifurcado.Banco.Infrastructure;
 using CqrsBifurcado.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +29,7 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(CriarEsperaHandler).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(AbrirPortariaHandler).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(CarregarListaHandler).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(EmitirBancoSenhaHandler).Assembly);
     cfg.AddOpenBehavior(typeof(GateBehavior<,>));
 });
 builder.Services.AddSingleton<SenhaReadModel>();
@@ -44,6 +49,12 @@ builder.Services.AddSingleton<InMemoryPortariaStore>();
 builder.Services.AddSingleton<IPortariaRepository, EventSourcedPortariaRepository>();
 builder.Services.AddSingleton<InMemoryCredStore>();
 builder.Services.AddSingleton<ICredenciamentoRepository, EventSourcedCredRepository>();
+builder.Services.AddSingleton<InMemoryBancoStore>();
+builder.Services.AddSingleton<ISenhaBancoRepository, EventSourcedSenhaBancoRepository>();
+builder.Services.AddSingleton<ISetorBancoRepository, EventSourcedSetorBancoRepository>();
+builder.Services.AddSingleton<FilaBanco>();
+builder.Services.Configure<FilaBancoOptions>(builder.Configuration.GetSection("Banco"));
+builder.Services.AddHostedService<BancoSlaJob>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -66,6 +77,14 @@ await setorRepo.SaveAsync(Setor.Criar(caixa, "Caixa", new[]
 await setorRepo.SaveAsync(Setor.Criar(suporte, "Suporte", new[]
 {
     new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000003"), "S1")
+}));
+
+// seed banco
+var setorBancoRepo = app.Services.GetRequiredService<ISetorBancoRepository>();
+await setorBancoRepo.SaveAsync(SetorBanco.Criar(Guid.Parse("80000000-0000-0000-0000-000000000001"), "Atendimento", new[]
+{
+    Guid.Parse("81000000-0000-0000-0000-000000000001"),
+    Guid.Parse("81000000-0000-0000-0000-000000000002")
 }));
 
 // ─── COMMANDS ──────────────────────────────────────────────────────
@@ -462,6 +481,87 @@ app.MapPost("/credenciamento/eventos/{eventoId:guid}/reemitir", async (Guid even
     }
 });
 
+app.MapPost("/banco/senhas", async (EmitirBancoSenhaCommand command, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(command);
+        return Results.Created($"/banco/senhas/{result.SenhaId}", result);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/banco/guiches/{guicheId:guid}/chamar", async (Guid guicheId, BancoSetorBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new ChamarBancoCommand(body.SetorId, guicheId));
+        return Results.Ok(result);
+    }
+    catch (RegraBancoException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/banco/senhas/{senhaId:guid}/comparecer", async (Guid senhaId, BancoGuicheBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new RegistrarComparecimentoBancoCommand(senhaId, body.GuicheId));
+        return Results.Ok(result);
+    }
+    catch (RegraBancoException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/banco/senhas/{senhaId:guid}/encerrar", async (Guid senhaId, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new EncerrarAtendimentoBancoCommand(senhaId));
+        return Results.Ok(result);
+    }
+    catch (RegraBancoException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/banco/senhas/{senhaId:guid}/desistir", async (Guid senhaId, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new DesistirDaFilaBancoCommand(senhaId));
+        return Results.Ok(result);
+    }
+    catch (RegraBancoException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 // ─── QUERIES ────────────────────────────────────────────────────────
 
 app.MapGet("/setores", async (IMediator mediator) =>
@@ -496,3 +596,5 @@ public record LoteBody(int Lote);
 public record PassesBody(IReadOnlyList<Guid> Passes);
 public record PassIdBody(Guid PassId);
 public record ReemitirBody(Guid PassAntigo, Guid PassNovo);
+public record BancoSetorBody(Guid SetorId);
+public record BancoGuicheBody(Guid GuicheId);
