@@ -160,7 +160,8 @@ app.Use(async (context, next) =>
             .ToList();
         var roleTenant = (string prefix) => roles.Contains($"{prefix}@{headerTenant}");
 
-        var pedeAdmin = context.Request.Path.StartsWithSegments("/atendentes");
+        var pedeAdmin = context.Request.Path.StartsWithSegments("/atendentes")
+            || context.Request.Path.StartsWithSegments("/empresas");
         var pedeOperador = context.Request.Path.StartsWithSegments("/senhas")
             || context.Request.Path.StartsWithSegments("/guiches");
 
@@ -488,6 +489,35 @@ app.MapPost("/empresas", async (EmpresaBody body) =>
     }
 }).AllowAnonymous();
 
+app.MapPost("/empresas/{tenantId}/unidades", async (string tenantId, UnidadeBody body) =>
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        var tc = scope.ServiceProvider.GetRequiredService<TenantContext>();
+        tc.TenantId = tenantId;
+        var setorRepo = scope.ServiceProvider.GetRequiredService<ISetorRepository>();
+        var existentes = await setorRepo.TodosAsync();
+        if (existentes.Count == 0)
+            throw new InvalidOperationException("Empresa não encontrada.");
+
+        var unidadeId = Guid.NewGuid();
+        var endereco = new Endereco(body.Logradouro, body.Numero, body.Cidade, body.Uf, body.Cep);
+        var guiches = new[]
+        {
+            new Guiche(Guid.NewGuid(), "U1"),
+            new Guiche(Guid.NewGuid(), "U2")
+        };
+        await setorRepo.SaveAsync(Setor.Criar(unidadeId, body.Nome, guiches, endereco));
+
+        return Results.Created($"/empresas/{tenantId}/unidades/{unidadeId}", new { tenantId, unidadeId });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 static string ObterChaveJwt(IConfiguration config)
 {
     var chave = config["Jwt:Key"];
@@ -512,6 +542,7 @@ public record AlocarBody(Guid GuicheId);
 public record EscalarBody(Turno Turno);
 public record AuthBody(string Email, string Password);
 public record EmpresaBody(string Nome, string? Cnpj, string Logradouro, string Numero, string Cidade, string Uf, string Cep);
+public record UnidadeBody(string Nome, string Logradouro, string Numero, string Cidade, string Uf, string Cep);
 public record ChangeBody(string Atual, string Nova);
 public record EmailBody(string Email);
 public record ResetBody(string Email, string Token, string Nova);
