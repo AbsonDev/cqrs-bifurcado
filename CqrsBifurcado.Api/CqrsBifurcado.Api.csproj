@@ -17,6 +17,7 @@
     <ProjectReference Include="..\CqrsBifurcado.Infrastructure\CqrsBifurcado.Infrastructure.csproj" />
     <ProjectReference Include="..\CqrsBifurcado.Evento.EsperaVirtual\CqrsBifurcado.Evento.EsperaVirtual.csproj" />
     <ProjectReference Include="..\CqrsBifurcado.Evento.OperacaoPortaria\CqrsBifurcado.Evento.OperacaoPortaria.csproj" />
+    <ProjectReference Include="..\CqrsBifurcado.Evento.Credenciamento\CqrsBifurcado.Evento.Credenciamento.csproj" />
   </ItemGroup>
 
 </Project>

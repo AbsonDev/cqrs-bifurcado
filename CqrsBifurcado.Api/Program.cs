@@ -11,6 +11,9 @@ using CqrsBifurcado.Evento.EsperaVirtual.Infrastructure;
 using CqrsBifurcado.Evento.OperacaoPortaria.Application.Commands;
 using CqrsBifurcado.Evento.OperacaoPortaria.Domain;
 using CqrsBifurcado.Evento.OperacaoPortaria.Infrastructure;
+using CqrsBifurcado.Evento.Credenciamento.Application.Commands;
+using CqrsBifurcado.Evento.Credenciamento.Domain;
+using CqrsBifurcado.Evento.Credenciamento.Infrastructure;
 using CqrsBifurcado.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,6 +24,7 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(CriarEsperaHandler).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(AbrirPortariaHandler).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(CarregarListaHandler).Assembly);
     cfg.AddOpenBehavior(typeof(GateBehavior<,>));
 });
 builder.Services.AddSingleton<SenhaReadModel>();
@@ -38,6 +42,8 @@ builder.Services.AddSingleton<InMemoryEsperaStore>();
 builder.Services.AddSingleton<IEsperaRepository, EventSourcedEsperaRepository>();
 builder.Services.AddSingleton<InMemoryPortariaStore>();
 builder.Services.AddSingleton<IPortariaRepository, EventSourcedPortariaRepository>();
+builder.Services.AddSingleton<InMemoryCredStore>();
+builder.Services.AddSingleton<ICredenciamentoRepository, EventSourcedCredRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -409,6 +415,53 @@ app.MapPost("/portaria/salas/{salaId:guid}/lotes/encerrar", async (Guid salaId, 
     }
 });
 
+app.MapPost("/credenciamento/eventos/{eventoId:guid}/lista", async (Guid eventoId, PassesBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new CarregarListaCommand(eventoId, body.Passes));
+        return Results.Created($"/credenciamento/eventos/{result.EventoId}/lista", result);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/credenciamento/eventos/{eventoId:guid}/credenciar", async (Guid eventoId, PassIdBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new CredenciarCommand(eventoId, body.PassId));
+        return Results.Ok(result);
+    }
+    catch (RegraCredException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/credenciamento/eventos/{eventoId:guid}/reemitir", async (Guid eventoId, ReemitirBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new ReemitirPassCommand(eventoId, body.PassAntigo, body.PassNovo));
+        return Results.Ok(result);
+    }
+    catch (RegraCredException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 // ─── QUERIES ────────────────────────────────────────────────────────
 
 app.MapGet("/setores", async (IMediator mediator) =>
@@ -440,3 +493,6 @@ public record EntrarBody(string Email);
 public record IngressoBody(Guid IngressoId);
 public record ReentradaBody(Guid IngressoId, string SeloSetor);
 public record LoteBody(int Lote);
+public record PassesBody(IReadOnlyList<Guid> Passes);
+public record PassIdBody(Guid PassId);
+public record ReemitirBody(Guid PassAntigo, Guid PassNovo);
