@@ -24,3 +24,7 @@ Pacote `MediatR` 15.0.0 nos projetos Application e Api. Handlers transient, `IMe
 - Roteamento por convenção (assembly scan) em vez de reflection própria; menos código de infra (`Dispatchers/` apagado).
 - Endpoints injetam `IMediator` e chamam `mediator.Send(...)`; queries também passam por `Send` (MediatR não separa command/query no contrato).
 - Contratos HTTP e eventos inalterados; smoke test validou 204/409/400/200 e política preferencial-FIFO após o swap.
+
+## Emenda (OCR rodada 4)
+
+O gate de commands (`SemaphoreSlim` serializando `Send`) vivia no dispatcher antigo e foi apagado junto com ele — regressão de concorrência (dupla-chamada, número duplicado, transferência intercalada). Fix: `GateBehavior<TRequest, TResponse>` (`IPipelineBehavior`, semáforo `static` compartilhado entre os tipos fechados) registrado como behavior aberto em `AddMediatR`. Contorna o Q3(c) original porque é gate de segurança, não behavior de log/exceção; queries também passam pelo gate (serialização inofensiva no demo).

@@ -1,3 +1,4 @@
+using CqrsBifurcado.Api.Behaviors;
 using CqrsBifurcado.Application;
 using MediatR;
 using CqrsBifurcado.Application.Commands;
@@ -8,7 +9,11 @@ using CqrsBifurcado.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly));
+builder.Services.AddMediatR(cfg =>
+{
+    cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly);
+    cfg.AddOpenBehavior(typeof(GateBehavior<,>));
+});
 builder.Services.AddSingleton<SenhaReadModel>();
 builder.Services.AddSingleton<IPainelReadModel>(sp => sp.GetRequiredService<SenhaReadModel>());
 builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<SenhaReadModel>());
