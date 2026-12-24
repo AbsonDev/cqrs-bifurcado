@@ -159,4 +159,18 @@ public sealed class EventSourcedSetorRepository(InMemoryEventStore store) : ISet
         await store.AppendAsync(setor.Id, setor.Changes.ToList(), cancellationToken);
         setor.ClearChanges();
     }
+
+    public Task<IReadOnlyList<Setor>> TodosAsync(CancellationToken cancellationToken = default)
+    {
+        var resultado = new List<Setor>();
+        foreach (var kv in store.TodasAsStreams())
+        {
+            if (kv.Value.Count == 0) continue;
+            if (!kv.Value.OfType<SetorCriado>().Any()) continue;
+            var setor = new Setor();
+            setor.Rehydrate(kv.Value);
+            if (setor.Id != Guid.Empty) resultado.Add(setor);
+        }
+        return Task.FromResult<IReadOnlyList<Setor>>(resultado);
+    }
 }

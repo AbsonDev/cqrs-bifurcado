@@ -13,4 +13,5 @@ public interface ISetorRepository
 {
     Task<Setor?> GetAsync(Guid id, CancellationToken cancellationToken = default);
     Task SaveAsync(Setor setor, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Setor>> TodosAsync(CancellationToken cancellationToken = default);
 }

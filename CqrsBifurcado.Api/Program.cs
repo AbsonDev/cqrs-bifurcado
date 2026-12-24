@@ -22,6 +22,10 @@ builder.Services.AddSingleton<InMemoryEventStore>();
 builder.Services.AddSingleton<ISenhaRepository, EventSourcedSenhaRepository>();
 builder.Services.AddSingleton<ISetorRepository, EventSourcedSetorRepository>();
 builder.Services.AddSingleton<FilaDeAtendimento>();
+builder.Services.AddSingleton<AtendenteReadModel>();
+builder.Services.AddSingleton<IAtendenteReadModel>(sp => sp.GetRequiredService<AtendenteReadModel>());
+builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<AtendenteReadModel>());
+builder.Services.AddSingleton<IAtendenteRepository, EventSourcedAtendenteRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -150,12 +154,65 @@ app.MapPost("/senhas/{senhaId:guid}/transferir", async (Guid senhaId, Transferir
     }
 });
 
+app.MapPost("/atendentes", async (CadastrarAtendenteCommand command, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(command);
+        return Results.Created($"/atendentes/{result.AtendenteId}", result);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/atendentes/{atendenteId:guid}/alocar", async (Guid atendenteId, AlocarBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new AlocarAtendenteCommand(atendenteId, body.GuicheId));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/atendentes/{atendenteId:guid}/desalocar", async (Guid atendenteId, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new DesalocarAtendenteCommand(atendenteId));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 // ─── QUERIES ────────────────────────────────────────────────────────
 
 app.MapGet("/setores", async (IMediator mediator) =>
 {
     var setores = await mediator.Send(new SetoresQuery());
     return Results.Ok(setores);
+});
+
+app.MapGet("/atendentes", async (Guid? setorId, IMediator mediator) =>
+{
+    var lista = await mediator.Send(new ListarAtendentesQuery(setorId));
+    return Results.Ok(lista);
 });
 
 app.MapGet("/painel/{setorId:guid}", async (Guid setorId, IMediator mediator) =>
@@ -169,3 +226,4 @@ app.Run();
 public record ChamarProximaBody(Guid SetorId);
 public record ComparecerBody(Guid GuicheId);
 public record TransferirBody(Guid SetorDestino);
+public record AlocarBody(Guid GuicheId);

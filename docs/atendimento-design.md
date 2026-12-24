@@ -40,6 +40,8 @@ continua dentro dele; cruzaria fronteiras só num futuro multi-serviço).
 8. Transferência só de `EmAtendimento`; encerra o atendimento origem e gera senha vinculada no destino.
 9. **Guichê ocupado desde a chamada**: uma senha por guichê no ciclo chamada→atendimento; chama, comparece, atende ou encerra libera; timeout/retorno/cancelamento também liberam. Estado derivado das senhas (`SenhasPorGuiche`), sem fatos extras.
 10. **Limite de transferências**: cadeia de vinculadas com no máximo 2 saltos; terceiro salto (ou ciclo) é regra de negócio (`409`).
+11. **Atendente pertence a um setor** e só aloca guichê do próprio setor (`409`).
+12. **Guichê com no máximo um atendente**; atendente com no máximo um guichê por vez (`AtendenteAlocado`/`AtendenteDesalocado`).
 
 ## 5. Ciclo de estados da Senha
 

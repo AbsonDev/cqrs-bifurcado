@@ -1,0 +1,55 @@
+namespace CqrsBifurcado.Domain;
+
+/// <summary>Aggregate root: atendente do setor.</summary>
+public sealed class Atendente : Aggregate
+{
+    public Guid SetorId { get; private set; }
+    public string Nome { get; private set; } = null!;
+    public Guid? GuicheId { get; private set; }
+
+    public static Atendente Cadastrar(Guid setorId, string nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome))
+            throw new InvalidOperationException("Nome do atendente é obrigatório.");
+
+        var atendente = new Atendente();
+        atendente.Emit(new AtendenteCadastrado(Guid.NewGuid(), setorId, nome.Trim()));
+        return atendente;
+    }
+
+    public void Alocar(Guid guicheId)
+    {
+        if (GuicheId.HasValue)
+            throw new RegraDeNegocioException("Atendente já está alocado a um guichê.");
+
+        Emit(new AtendenteAlocado(Id, guicheId));
+    }
+
+    public void Desalocar()
+    {
+        if (!GuicheId.HasValue)
+            throw new RegraDeNegocioException("Atendente não está alocado.");
+
+        Emit(new AtendenteDesalocado(Id));
+    }
+
+    protected override void Apply(IDomainEvent e)
+    {
+        switch (e)
+        {
+            case AtendenteCadastrado c:
+                Id = c.AtendenteId;
+                SetorId = c.SetorId;
+                Nome = c.Nome;
+                break;
+
+            case AtendenteAlocado c:
+                GuicheId = c.GuicheId;
+                break;
+
+            case AtendenteDesalocado:
+                GuicheId = null;
+                break;
+        }
+    }
+}
