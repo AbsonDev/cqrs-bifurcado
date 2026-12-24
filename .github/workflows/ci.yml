@@ -25,6 +25,37 @@ jobs:
       - name: Test
         run: dotnet test CqrsBifurcado.Tests/CqrsBifurcado.Tests.csproj --no-build
 
+      - name: Vulnerabilities
+        run: |
+          if dotnet list package --vulnerable --format json | grep -E '"severity": "(High|Critical)"'; then
+            echo "::error::Pacote vulnerável High/Critical encontrado"
+            exit 1
+          fi
+
+      - name: Startup and shutdown smoke
+        run: |
+          cd CqrsBifurcado.Api
+          Jwt__Key='test-key-min-32-chars-abcdefgh!!' dotnet run --no-build --urls http://127.0.0.1:5099 > /tmp/api-smoke.log 2>&1 &
+          PID=$!
+          CODE=000
+          for i in $(seq 1 30); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5099/setores || true)
+            if [ "$CODE" = "200" ]; then break; fi
+            sleep 1
+          done
+          echo "smoke status $CODE"
+          if [ "$CODE" != "200" ]; then
+            echo "::error::Servidor não subiu"
+            kill -9 $PID 2>/dev/null || true
+            exit 1
+          fi
+          kill -TERM $PID
+          wait $PID || true
+          if grep -q "Unhandled exception" /tmp/api-smoke.log; then
+            echo "::error::Crash no shutdown"
+            exit 1
+          fi
+
       - name: Banned async-blocking API
         run: |
           if grep -rnE 'GetAwaiter\(\)\.GetResult\(\)|\.Wait\(\)|\.Result' --include='*.cs' CqrsBifurcado.Api CqrsBifurcado.Application CqrsBifurcado.Domain CqrsBifurcado.Infrastructure; then
