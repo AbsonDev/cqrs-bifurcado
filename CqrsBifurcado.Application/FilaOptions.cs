@@ -29,4 +29,7 @@ public sealed class FilaOptions
 
     /// <summary>Ciclos de rechamada antes do cancelamento automático por timeout de chamada; config Fila:CiclosMaximosRechamadas.</summary>
     public int CiclosMaximosRechamadas { get; set; } = 2;
+
+    /// <summary>Janela de grace após a data/hora do agendamento antes do no-show automático, minutos; config Fila:NoShowGraceMinutos.</summary>
+    public int NoShowGraceMinutos { get; set; } = 15;
 }

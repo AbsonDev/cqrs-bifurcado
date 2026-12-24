@@ -47,6 +47,15 @@ public sealed class Agendamento : Aggregate
         Emit(new AgendamentoAtendido(Id, agora));
     }
 
+    /// <summary>Cliente não compareceu: no-show só de Marcado; libera capacidade no reindex do repositório.</summary>
+    public void MarcarNoShow(DateTime agora)
+    {
+        if (Status is not AgendamentoStatus.Marcado)
+            throw new RegraDeNegocioException("Agendamento não pode receber no-show.");
+
+        Emit(new AgendamentoNoShow(Id, agora));
+    }
+
     protected override void Apply(IDomainEvent e)
     {
         switch (e)

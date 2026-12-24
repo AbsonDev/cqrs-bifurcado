@@ -174,6 +174,7 @@ builder.Services.AddScoped<IEmpresaRepository, EventSourcedEmpresaRepository>();
 builder.Services.AddScoped<IClienteRepository, EventSourcedClienteRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
+builder.Services.AddHostedService<FilaAgendaJob>();
 
 var app = builder.Build();
 
@@ -692,6 +693,23 @@ app.MapPost("/agendamentos/{agendamentoId:guid}/atender", async (Guid agendament
     try
     {
         var result = await mediator.Send(new AtenderAgendamentoCommand(agendamentoId));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/agendamentos/{agendamentoId:guid}/no-show", async (Guid agendamentoId, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new MarcarNoShowCommand(agendamentoId));
         return Results.Ok(result);
     }
     catch (RegraDeNegocioException ex)

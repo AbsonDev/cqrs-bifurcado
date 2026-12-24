@@ -31,7 +31,8 @@ public sealed class TenantPolicyResolver(
             PrecedenciaAgendadoMinutos = configuration.GetValue<int>("Fila:PrecedenciaAgendadoMinutos", 15),
             TetoAgendamentosPorHorario = configuration.GetValue<int>("Fila:TetoAgendamentosPorHorario", 5),
             CancelamentoAntecedenciaMinutos = configuration.GetValue<int>("Fila:CancelamentoAntecedenciaMinutos", 120),
-            CiclosMaximosRechamadas = configuration.GetValue<int>("Fila:CiclosMaximosRechamadas", 2)
+            CiclosMaximosRechamadas = configuration.GetValue<int>("Fila:CiclosMaximosRechamadas", 2),
+            NoShowGraceMinutos = configuration.GetValue<int>("Fila:NoShowGraceMinutos", 15)
         };
 
         var tenantSection = configuration.GetSection($"Tenants:{tenant}");

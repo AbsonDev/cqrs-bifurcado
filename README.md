@@ -36,7 +36,7 @@ Todo request leva o tenant no header **`X-Tenant`** (padrão `default`); token J
 | POST | `/senhas/{id}/desistir` | Command — desistência (só NaFila/Chamada) |
 | POST | `/senhas/{id}/transferir` `{setorDestino}` | Command — transfere atendimento p/ outro setor (senha vinculada, limite 2 saltos) |
 | POST | `/atendentes` / alocar / desalocar / escalar / desescalar | Command — gestão de atendentes (**admin do tenant**) |
-| POST | `/agendamentos` (+ `/cancelar`, `/atender`) | Command — agendamento: cancelamento 2h de antecedência, capacidade `Fila:TetoAgendamentosPorHorario` (padrão 5/horário) |
+| POST | `/agendamentos` (+ `/cancelar`, `/atender`, `/no-show`) | Command — agendamento: cancelamento 2h de antecedência, capacidade `Fila:TetoAgendamentosPorHorario` (padrão 5/horário); no-show manual do operador, varredura automática além da grace `Fila:NoShowGraceMinutos` (padrão 15min) |
 | POST | `/empresas` | Command — onboarding de empresa (tenant dinâmico, público) |
 | POST | `/empresas/{tenantId}/unidades` | Command — unidade extra (**admin do tenant**) |
 | POST | `/clientes` `{nome, email, telefone?}` | Command — onboarding público: autocadastro do cliente no tenant (AllowAnonymous, header `X-Tenant`) |

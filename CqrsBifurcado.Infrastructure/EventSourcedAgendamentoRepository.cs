@@ -94,4 +94,27 @@ public sealed class EventSourcedAgendamentoRepository(InMemoryEventStore store, 
         resultado.Sort((a, b) => a.DataHora.CompareTo(b.DataHora));
         return Task.FromResult<IReadOnlyList<Agendamento>>(resultado);
     }
+
+    public Task<IReadOnlyList<Agendamento>> DevidosPassados(DateTime agora, TimeSpan grace, CancellationToken cancellationToken = default)
+    {
+        List<Guid> candidatos;
+        lock (_bucketLock)
+            candidatos = _ativosPorUnidade
+                .Where(kv => kv.Key.StartsWith(_tenant + "|", StringComparison.Ordinal))
+                .SelectMany(kv => kv.Value)
+                .ToList();
+
+        var resultado = new List<Agendamento>();
+        foreach (var id in candidatos)
+        {
+            var stream = store.GetStream(_tenant, id);
+            if (stream.Count == 0) continue;
+            var ag = new Agendamento();
+            ag.Rehydrate(stream);
+            if (ag.Status is not AgendamentoStatus.Marcado) continue;
+            if (ag.DataHora >= agora - grace) continue;
+            resultado.Add(ag);
+        }
+        return Task.FromResult<IReadOnlyList<Agendamento>>(resultado);
+    }
 }
