@@ -15,6 +15,8 @@ Requer o SDK .NET 11 (`net11.0`) e **`Jwt:Key`** (appsettings/ambiente) para o a
 
 Ciclo da senha do usuário: `/auth/register`, `/auth/login` (JWT), `/auth/change-password` (autenticado, header `X-Tenant` incluso), `/auth/forgot-password` + `/auth/reset-password` (token na resposta do demo; em produção vai por email). ConfirmEmail/lockout desligados no demo.
 
+Admin demo (**Development/Demo apenas, nunca produção**): rotas admin (`/atendentes*`, `/empresas/{tenant}/unidades`, `/servicos*`) exigem `Admin@{tenant}`, e nenhum usuário real existe com esse papel. Para testes/demo a startup seeda `admin@acme.com` / senha `AdminPass123!`, tenant `acme`, papel `Admin@acme` — credencial pública de teste, documentada aqui; em produção não existe seed e o admin deve vir de provisionamento real.
+
 Pra postmortem sem re-run, teie o log do servidor:
 
 ```bash

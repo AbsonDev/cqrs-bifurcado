@@ -207,6 +207,22 @@ using (var initScope = app.Services.CreateScope())
     }
 }
 
+// demo admin: rotas admin (/atendentes*, /empresas/{tenant}/unidades, /servicos*) so sao testaveis com Admin@{tenant}.
+// Seed so em Development/Demo, nunca producao; credencial publica de teste/demo documentada no README.
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Demo"))
+{
+    using var demoScope = app.Services.CreateScope();
+    var userManager = demoScope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+    const string emailDemo = "admin@acme.com";
+    if (await userManager.FindByEmailAsync(emailDemo) is null)
+    {
+        var demoAdmin = new AppUser { UserName = emailDemo, Email = emailDemo, TenantId = "acme" };
+        var criado = await userManager.CreateAsync(demoAdmin, "AdminPass123!");
+        if (criado.Succeeded)
+            await userManager.AddToRoleAsync(demoAdmin, "Admin@acme");
+    }
+}
+
 app.Use(async (context, next) =>
 {
     var tenant = context.Request.Headers["X-Tenant"].FirstOrDefault();
