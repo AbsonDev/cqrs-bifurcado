@@ -82,6 +82,7 @@ builder.Services.AddScoped<IAtendenteReadModel>(sp =>
     return modelo;
 });
 builder.Services.AddScoped<IAtendenteRepository, EventSourcedAtendenteRepository>();
+builder.Services.AddScoped<IAgendamentoRepository, EventSourcedAgendamentoRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -163,7 +164,8 @@ app.Use(async (context, next) =>
         var pedeAdmin = context.Request.Path.StartsWithSegments("/atendentes")
             || context.Request.Path.StartsWithSegments("/empresas");
         var pedeOperador = context.Request.Path.StartsWithSegments("/senhas")
-            || context.Request.Path.StartsWithSegments("/guiches");
+            || context.Request.Path.StartsWithSegments("/guiches")
+            || context.Request.Path.StartsWithSegments("/agendamentos");
 
         if (pedeAdmin && !roleTenant("Admin"))
         {
@@ -511,6 +513,40 @@ app.MapPost("/empresas/{tenantId}/unidades", async (string tenantId, UnidadeBody
         await setorRepo.SaveAsync(Setor.Criar(unidadeId, body.Nome, guiches, endereco));
 
         return Results.Created($"/empresas/{tenantId}/unidades/{unidadeId}", new { tenantId, unidadeId });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/agendamentos", async (MarcarAgendamentoCommand command, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(command);
+        return Results.Created($"/agendamentos/{result.AgendamentoId}", result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/agendamentos/{agendamentoId:guid}/cancelar", async (Guid agendamentoId, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new CancelarAgendamentoCommand(agendamentoId));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
     }
     catch (InvalidOperationException ex)
     {
