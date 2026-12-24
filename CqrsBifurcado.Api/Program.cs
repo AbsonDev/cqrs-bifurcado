@@ -6,15 +6,6 @@ using MediatR;
 using CqrsBifurcado.Application.Commands;
 using CqrsBifurcado.Application.Queries;
 using CqrsBifurcado.Domain;
-using CqrsBifurcado.Evento.EsperaVirtual.Application.Commands;
-using CqrsBifurcado.Evento.EsperaVirtual.Domain;
-using CqrsBifurcado.Evento.EsperaVirtual.Infrastructure;
-using CqrsBifurcado.Evento.OperacaoPortaria.Application.Commands;
-using CqrsBifurcado.Evento.OperacaoPortaria.Domain;
-using CqrsBifurcado.Evento.OperacaoPortaria.Infrastructure;
-using CqrsBifurcado.Evento.Credenciamento.Application.Commands;
-using CqrsBifurcado.Evento.Credenciamento.Domain;
-using CqrsBifurcado.Evento.Credenciamento.Infrastructure;
 using CqrsBifurcado.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,9 +14,6 @@ builder.Services.AddOpenApi();
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly);
-    cfg.RegisterServicesFromAssembly(typeof(CriarEsperaHandler).Assembly);
-    cfg.RegisterServicesFromAssembly(typeof(AbrirPortariaHandler).Assembly);
-    cfg.RegisterServicesFromAssembly(typeof(CarregarListaHandler).Assembly);
     cfg.AddOpenBehavior(typeof(GateBehavior<,>));
 });
 builder.Services.AddSingleton<SenhaReadModel>();
@@ -42,12 +30,6 @@ builder.Services.AddSingleton<AtendenteReadModel>();
 builder.Services.AddSingleton<IAtendenteReadModel>(sp => sp.GetRequiredService<AtendenteReadModel>());
 builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<AtendenteReadModel>());
 builder.Services.AddSingleton<IAtendenteRepository, EventSourcedAtendenteRepository>();
-builder.Services.AddSingleton<InMemoryEsperaStore>();
-builder.Services.AddSingleton<IEsperaRepository, EventSourcedEsperaRepository>();
-builder.Services.AddSingleton<InMemoryPortariaStore>();
-builder.Services.AddSingleton<IPortariaRepository, EventSourcedPortariaRepository>();
-builder.Services.AddSingleton<InMemoryCredStore>();
-builder.Services.AddSingleton<ICredenciamentoRepository, EventSourcedCredRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -257,215 +239,6 @@ app.MapPost("/atendentes/{atendenteId:guid}/desescalar", async (Guid atendenteId
     }
 });
 
-app.MapPost("/espera-virtual/lotes", async (CriarEsperaCommand command, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(command);
-        return Results.Created($"/espera-virtual/lotes/{result.LoteId}", result);
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/espera-virtual/lotes/{loteId:guid}/entrar", async (Guid loteId, EntrarBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new EntrarNaEsperaCommand(loteId, body.Email));
-        return Results.Ok(result);
-    }
-    catch (RegraEsperaException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/espera-virtual/lotes/{loteId:guid}/liberar", async (Guid loteId, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new LiberarLoteCommand(loteId));
-        return Results.Ok(result);
-    }
-    catch (RegraEsperaException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/espera-virtual/lotes/{loteId:guid}/checkout", async (Guid loteId, EntrarBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new CheckoutCommand(loteId, body.Email));
-        return Results.Ok(result);
-    }
-    catch (RegraEsperaException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/portaria/salas", async (AbrirPortariaCommand command, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(command);
-        return Results.Created($"/portaria/salas/{result.SalaId}", result);
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/portaria/salas/{salaId:guid}/entrada", async (Guid salaId, IngressoBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new RegistrarEntradaCommand(salaId, body.IngressoId));
-        return Results.Ok(result);
-    }
-    catch (RegraPortariaException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/portaria/salas/{salaId:guid}/saida", async (Guid salaId, IngressoBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new RegistrarSaidaCommand(salaId, body.IngressoId));
-        return Results.Ok(result);
-    }
-    catch (RegraPortariaException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/portaria/salas/{salaId:guid}/reentrada", async (Guid salaId, ReentradaBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new RegistrarReentradaCommand(salaId, body.IngressoId, body.SeloSetor));
-        return Results.Ok(result);
-    }
-    catch (RegraPortariaException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/portaria/salas/{salaId:guid}/lotes/liberar", async (Guid salaId, LoteBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new LiberarLoteEntradaCommand(salaId, body.Lote));
-        return Results.Ok(result);
-    }
-    catch (RegraPortariaException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/portaria/salas/{salaId:guid}/lotes/encerrar", async (Guid salaId, LoteBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new EncerrarLoteEntradaCommand(salaId, body.Lote));
-        return Results.Ok(result);
-    }
-    catch (RegraPortariaException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/credenciamento/eventos/{eventoId:guid}/lista", async (Guid eventoId, PassesBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new CarregarListaCommand(eventoId, body.Passes));
-        return Results.Created($"/credenciamento/eventos/{result.EventoId}/lista", result);
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/credenciamento/eventos/{eventoId:guid}/credenciar", async (Guid eventoId, PassIdBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new CredenciarCommand(eventoId, body.PassId));
-        return Results.Ok(result);
-    }
-    catch (RegraCredException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
-app.MapPost("/credenciamento/eventos/{eventoId:guid}/reemitir", async (Guid eventoId, ReemitirBody body, IMediator mediator) =>
-{
-    try
-    {
-        var result = await mediator.Send(new ReemitirPassCommand(eventoId, body.PassAntigo, body.PassNovo));
-        return Results.Ok(result);
-    }
-    catch (RegraCredException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
-
 // ─── QUERIES ────────────────────────────────────────────────────────
 
 app.MapGet("/setores", async (IMediator mediator) =>
@@ -493,10 +266,3 @@ public record ComparecerBody(Guid GuicheId);
 public record TransferirBody(Guid SetorDestino);
 public record AlocarBody(Guid GuicheId);
 public record EscalarBody(Turno Turno);
-public record EntrarBody(string Email);
-public record IngressoBody(Guid IngressoId);
-public record ReentradaBody(Guid IngressoId, string SeloSetor);
-public record LoteBody(int Lote);
-public record PassesBody(IReadOnlyList<Guid> Passes);
-public record PassIdBody(Guid PassId);
-public record ReemitirBody(Guid PassAntigo, Guid PassNovo);
