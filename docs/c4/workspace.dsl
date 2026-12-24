@@ -15,10 +15,12 @@ workspace "Fila SaaS" "Engine único de fila de atendimento multitenant" {
                 atendente = component "Atendente" "Aggregate root: atendentes e escala" "Aggregate"
                 agendamento = component "Agendamento" "Aggregate root do agendamento" "Aggregate"
                 servico = component "Servico" "Aggregate root do catálogo (exame/consulta)" "Aggregate"
+                empresa = component "Empresa" "Aggregate root da empresa (tenant)" "Aggregate"
                 filaPolicy = component "FilaDeAtendimento" "Domain service: política da fila" "DomainService"
                 repositorios = component "Repositórios" "Interfaces por aggregate" "Repository"
 
                 agendamento -> servico "referencia ServicoId"
+                setor -> empresa "pertence ao tenant"
             }
             aplicacao = container "Application" "Casos de uso CQRS via MediatR, políticas por tenant" ".NET 11"
             infra = container "Infrastructure" "Event store chaveado tenant|id, repositórios, buckets" ".NET 11"
