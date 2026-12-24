@@ -804,6 +804,23 @@ app.MapPost("/servicos/{servicoId:guid}/reativar", async (Guid servicoId, IMedia
     }
 });
 
+app.MapPost("/quiosque/agendamentos", async (MarcarAgendamentoCommand command, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(command);
+        return Results.Created($"/quiosque/agendamentos/{result.AgendamentoId}", result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).AllowAnonymous();
+
 static string ObterChaveJwt(IConfiguration config)
 {
     var chave = config["Jwt:Key"];

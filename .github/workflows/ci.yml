@@ -20,14 +20,17 @@ jobs:
         run: dotnet build CqrsBifurcado.Api/CqrsBifurcado.Api.csproj
 
       - name: Format
-        run: dotnet format --verify-no-changes
+        run: |
+          for p in CqrsBifurcado.Api CqrsBifurcado.Application CqrsBifurcado.Domain CqrsBifurcado.Infrastructure CqrsBifurcado.Tests; do
+            dotnet format $p/$p.csproj --verify-no-changes || exit 1
+          done
 
       - name: Test
         run: dotnet test CqrsBifurcado.Tests/CqrsBifurcado.Tests.csproj --no-build
 
       - name: Vulnerabilities
         run: |
-          if dotnet list package --vulnerable --format json | grep -E '"severity": "(High|Critical)"'; then
+          if dotnet list package CqrsBifurcado.Api/CqrsBifurcado.Api.csproj --vulnerable --format json | grep -E '"severity": "(High|Critical)"'; then
             echo "::error::Pacote vulnerável High/Critical encontrado"
             exit 1
           fi

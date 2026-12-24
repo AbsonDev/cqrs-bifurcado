@@ -27,44 +27,44 @@ public sealed class SenhaReadModel : IPainelReadModel
             switch (e)
             {
                 case SenhaEmitida c:
-                        _senhas[c.SenhaId] = new SenhaRow(c.SetorId, c.Prioridade, c.Numero, SenhaStatus.NaFila, c.EmitidaEm);
-                        break;
+                    _senhas[c.SenhaId] = new SenhaRow(c.SetorId, c.Prioridade, c.Numero, SenhaStatus.NaFila, c.EmitidaEm);
+                    break;
 
-                    case SenhaChamada c:
-                        if (_senhas.TryGetValue(c.SenhaId, out var chamada))
-                            _senhas[c.SenhaId] = chamada with { Status = SenhaStatus.Chamada, GuicheChamada = c.GuicheId };
-                        break;
+                case SenhaChamada c:
+                    if (_senhas.TryGetValue(c.SenhaId, out var chamada))
+                        _senhas[c.SenhaId] = chamada with { Status = SenhaStatus.Chamada, GuicheChamada = c.GuicheId };
+                    break;
 
-                    case AtendimentoIniciado c:
-                        if (_senhas.TryGetValue(c.SenhaId, out var iniciada))
-                            _senhas[c.SenhaId] = iniciada with { Status = SenhaStatus.EmAtendimento };
-                        break;
+                case AtendimentoIniciado c:
+                    if (_senhas.TryGetValue(c.SenhaId, out var iniciada))
+                        _senhas[c.SenhaId] = iniciada with { Status = SenhaStatus.EmAtendimento };
+                    break;
 
-                    case AtendimentoEncerrado c:
-                        if (_senhas.TryGetValue(c.SenhaId, out var encerrada))
-                            _senhas[c.SenhaId] = encerrada with { Status = SenhaStatus.Finalizada, GuicheChamada = null };
-                        break;
+                case AtendimentoEncerrado c:
+                    if (_senhas.TryGetValue(c.SenhaId, out var encerrada))
+                        _senhas[c.SenhaId] = encerrada with { Status = SenhaStatus.Finalizada, GuicheChamada = null };
+                    break;
 
-                    case SenhaCancelada c:
-                        if (_senhas.TryGetValue(c.SenhaId, out var cancelada))
-                            _senhas[c.SenhaId] = cancelada with { Status = SenhaStatus.Cancelada, GuicheChamada = null };
-                        break;
+                case SenhaCancelada c:
+                    if (_senhas.TryGetValue(c.SenhaId, out var cancelada))
+                        _senhas[c.SenhaId] = cancelada with { Status = SenhaStatus.Cancelada, GuicheChamada = null };
+                    break;
 
-                    case SetorCriado c:
-                        _setores[c.SetorId] = new SetorRow(c.Nome, c.Guiches.Count, c.Guiches.Select(g => g.Codigo).ToList(), c.Guiches.ToDictionary(g => g.Id, g => g.Codigo));
-                        break;
+                case SetorCriado c:
+                    _setores[c.SetorId] = new SetorRow(c.Nome, c.Guiches.Count, c.Guiches.Select(g => g.Codigo).ToList(), c.Guiches.ToDictionary(g => g.Id, g => g.Codigo));
+                    break;
 
-                    case SenhaRetornouAFila c:
-                        if (_senhas.TryGetValue(c.SenhaId, out var retornada))
-                            _senhas[c.SenhaId] = retornada with { Status = SenhaStatus.NaFila, GuicheChamada = null };
-                        break;
+                case SenhaRetornouAFila c:
+                    if (_senhas.TryGetValue(c.SenhaId, out var retornada))
+                        _senhas[c.SenhaId] = retornada with { Status = SenhaStatus.NaFila, GuicheChamada = null };
+                    break;
 
-                    case AlertaSlaEstourado c:
-                        if (_senhas.TryGetValue(c.SenhaId, out var alertada))
-                            _senhas[c.SenhaId] = alertada with { SlaAlertado = true };
-                        break;
-                }
+                case AlertaSlaEstourado c:
+                    if (_senhas.TryGetValue(c.SenhaId, out var alertada))
+                        _senhas[c.SenhaId] = alertada with { SlaAlertado = true };
+                    break;
             }
+        }
     }
 
     public void Replay(IEnumerable<IDomainEvent> events)
