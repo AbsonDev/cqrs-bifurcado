@@ -141,7 +141,7 @@ builder.Services.AddScoped<IPainelReadModel>(sp =>
     var store = sp.GetRequiredService<InMemoryEventStore>();
     var tenant = sp.GetRequiredService<ITenantContext>().TenantId;
     var events = store.TodasAsStreams(tenant);
-    var modelo = new SenhaReadModel();
+    var modelo = new SenhaReadModel(sp.GetRequiredService<IFilaDeAtendimento>());
     modelo.Replay(events);
     return modelo;
 });

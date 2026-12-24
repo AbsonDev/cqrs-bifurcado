@@ -17,6 +17,17 @@ public sealed class FilaDeAtendimento(ISenhaRepository senhas, IAgendamentoRepos
     {
         var todas = await senhas.SenhasDoSetor(setorId, ct);
         var elegiveis = todas.Where(s => s.Status == SenhaStatus.NaFila).ToList();
+
+        return OrdenarElegiveis(elegiveis).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Política da fila num método só: elegíveis ordenados por <c>CategoriaOrdem</c> (tenant),
+    /// FIFO por emissão, número sequencial como critério final. Fonte única da ordem:
+    /// domínio (chamada) e leitura (painel) consomem o mesmo método.
+    /// </summary>
+    public IReadOnlyList<TSenha> OrdenarElegiveis<TSenha>(IEnumerable<TSenha> elegiveis) where TSenha : ISenhaOrdenavel
+    {
         var ordem = ordemPrioridades.ToList();
 
         return elegiveis
@@ -27,7 +38,16 @@ public sealed class FilaDeAtendimento(ISenhaRepository senhas, IAgendamentoRepos
             })
             .ThenBy(s => s.EmitidaEm)
             .ThenBy(s => s.Numero)
-            .FirstOrDefault();
+            .ToList();
+    }
+
+    /// <summary>
+    /// Número sequencial do setor: fonte única do Max+1 que EmitirSenha e TransferirSenha duplicavam.
+    /// </summary>
+    public async Task<int> ProximoNumero(Guid setorId, CancellationToken ct = default)
+    {
+        var todas = await senhas.SenhasDoSetor(setorId, ct);
+        return todas.Count == 0 ? 1 : todas.Max(s => s.Numero) + 1;
     }
 
     /// <summary>

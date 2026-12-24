@@ -7,7 +7,7 @@ public sealed record EmitirSenhaCommand(Guid SetorId, Prioridade Prioridade) : I
 
 public sealed record EmitirSenhaResult(Guid SenhaId, int Numero);
 
-public sealed class EmitirSenhaHandler(ISenhaRepository repository, ISetorRepository setores)
+public sealed class EmitirSenhaHandler(ISenhaRepository repository, ISetorRepository setores, IFilaDeAtendimento fila)
     : IRequestHandler<EmitirSenhaCommand, EmitirSenhaResult>
 {
     public async Task<EmitirSenhaResult> Handle(EmitirSenhaCommand command, CancellationToken ct = default)
@@ -15,8 +15,7 @@ public sealed class EmitirSenhaHandler(ISenhaRepository repository, ISetorReposi
         if (await setores.GetAsync(command.SetorId, ct) is null)
             throw new InvalidOperationException("Setor não encontrado.");
 
-        var todas = await repository.SenhasDoSetor(command.SetorId, ct);
-        var numero = todas.Count == 0 ? 1 : todas.Max(s => s.Numero) + 1;
+        var numero = await fila.ProximoNumero(command.SetorId, ct);
 
         var senha = Senha.Emitir(command.SetorId, command.Prioridade, numero);
         await repository.SaveAsync(senha, ct);

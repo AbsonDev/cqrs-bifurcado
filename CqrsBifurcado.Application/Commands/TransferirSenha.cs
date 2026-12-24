@@ -26,8 +26,7 @@ public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRe
 
         var transferencia = fatos.OfType<SenhaTransferida>().FirstOrDefault()
             ?? throw new InvalidOperationException("Fato de transferência ausente.");
-        var todas = await repository.SenhasDoSetor(command.SetorDestino, ct);
-        var numero = todas.Count == 0 ? 1 : todas.Max(s => s.Numero) + 1;
+        var numero = await fila.ProximoNumero(command.SetorDestino, ct);
 
         var nova = Senha.Emitir(command.SetorDestino, senha.Prioridade, numero, vinculadaA: senha.Id);
         await repository.SaveAsync(nova, ct);

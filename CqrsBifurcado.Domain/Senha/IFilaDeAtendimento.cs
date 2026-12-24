@@ -12,4 +12,10 @@ public interface IFilaDeAtendimento
     Task GarantirSemAgendadoDevido(Guid setorId, DateTime agora, CancellationToken ct = default);
 
     Task<int> ProfundidadeCadeia(Guid senhaId, CancellationToken ct = default);
+
+    /// <summary>Fonte única da ordem da fila: mesma política para domínio e projeções.</summary>
+    IReadOnlyList<TSenha> OrdenarElegiveis<TSenha>(IEnumerable<TSenha> elegiveis) where TSenha : ISenhaOrdenavel;
+
+    /// <summary>Número sequencial do setor: Max+1 num lugar só.</summary>
+    Task<int> ProximoNumero(Guid setorId, CancellationToken ct = default);
 }

@@ -3,7 +3,7 @@ using CqrsBifurcado.Domain;
 
 namespace CqrsBifurcado.Infrastructure;
 
-public sealed record SenhaRow(Guid SetorId, Prioridade Prioridade, int Numero, SenhaStatus Status, DateTime EmitidaEm)
+public sealed record SenhaRow(Guid SetorId, Prioridade Prioridade, int Numero, SenhaStatus Status, DateTime EmitidaEm) : ISenhaOrdenavel
 {
     public bool SlaAlertado { get; init; }
     public Guid? GuicheChamada { get; init; }
@@ -14,7 +14,7 @@ public sealed record SetorRow(string Nome, int Guiches, IReadOnlyList<string> Co
 /// <summary>
 /// Lado da LEITURA: painel denormalizado, inscrito nos fatos do event store.
 /// </summary>
-public sealed class SenhaReadModel : IPainelReadModel
+public sealed class SenhaReadModel(IFilaDeAtendimento fila) : IPainelReadModel
 {
     private readonly Dictionary<Guid, SenhaRow> _senhas = new();
     private readonly Dictionary<Guid, SetorRow> _setores = new();
@@ -78,11 +78,8 @@ public sealed class SenhaReadModel : IPainelReadModel
         lock (_sync)
             filaSnapshot = _senhas.Values.Where(s => s.SetorId == setorId).ToList();
 
-        var daFila = filaSnapshot
-            .Where(s => s.Status == SenhaStatus.NaFila)
-            .OrderBy(s => s.Prioridade == Prioridade.Preferencial ? 0 : 1)
-            .ThenBy(s => s.EmitidaEm)
-            .ThenBy(s => s.Numero)
+        var daFila = fila
+            .OrdenarElegiveis(filaSnapshot.Where(s => s.Status == SenhaStatus.NaFila))
             .Select(s => new SenhaPainelDto(s.Numero, s.Prioridade.ToString(), s.Status.ToString(), s.SlaAlertado))
             .ToList();
 

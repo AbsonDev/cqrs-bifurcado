@@ -1,7 +1,7 @@
 namespace CqrsBifurcado.Domain;
 
 /// <summary>Aggregate root event-sourced: ciclo de vida da senha.</summary>
-public sealed class Senha : Aggregate
+public sealed class Senha : Aggregate, ISenhaOrdenavel
 {
     public Guid SetorId { get; private set; }
     public Prioridade Prioridade { get; private set; }
