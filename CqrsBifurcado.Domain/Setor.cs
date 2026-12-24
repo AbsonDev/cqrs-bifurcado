@@ -4,11 +4,12 @@ namespace CqrsBifurcado.Domain;
 public sealed class Setor : Aggregate
 {
     public string Nome { get; private set; } = null!;
+    public Endereco Endereco { get; private set; } = null!;
     public IReadOnlyList<Guiche> Guiches => _guiches;
 
     private readonly List<Guiche> _guiches = new();
 
-    public static Setor Criar(Guid setorId, string nome, IEnumerable<Guiche> guiches)
+    public static Setor Criar(Guid setorId, string nome, IEnumerable<Guiche> guiches, Endereco endereco)
     {
         if (string.IsNullOrWhiteSpace(nome))
             throw new InvalidOperationException("Nome do setor é obrigatório.");
@@ -19,7 +20,7 @@ public sealed class Setor : Aggregate
             throw new InvalidOperationException("Códigos de guichê duplicados no setor.");
 
         var setor = new Setor();
-        setor.Emit(new SetorCriado(setorId, nome.Trim(), lista));
+        setor.Emit(new SetorCriado(setorId, nome.Trim(), lista, endereco));
         return setor;
     }
 
@@ -34,6 +35,7 @@ public sealed class Setor : Aggregate
         {
             Id = c.SetorId;
             Nome = c.Nome;
+            Endereco = c.Endereco;
             _guiches.AddRange(c.Guiches);
         }
     }

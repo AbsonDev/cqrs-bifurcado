@@ -107,11 +107,11 @@ foreach (var tenant in tenants)
     {
         new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000001"), "P1"),
         new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000002"), "P2")
-    }));
+    }, new Endereco("Av Central", "100", "Cidade", "SP", "01001000")));
     await setorRepo.SaveAsync(Setor.Criar(suporte, "Suporte", new[]
     {
         new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000003"), "S1")
-    }));
+    }, new Endereco("Rua B", "s/n", "Cidade", "SP", "02002000")));
 }
 
 using (var initScope = app.Services.CreateScope())
@@ -463,6 +463,31 @@ app.MapPost("/auth/reset-password", async (ResetBody body, UserManager<AppUser> 
     return Results.Ok(new { ok = true });
 }).AllowAnonymous();
 
+app.MapPost("/empresas", async (EmpresaBody body) =>
+{
+    try
+    {
+        var tenantId = Guid.NewGuid().ToString();
+        var cnpj = body.Cnpj is null ? null : new Cnpj(body.Cnpj);
+        _ = cnpj;
+
+        using var scope = app.Services.CreateScope();
+        var tc = scope.ServiceProvider.GetRequiredService<TenantContext>();
+        tc.TenantId = tenantId;
+        var setorRepo = scope.ServiceProvider.GetRequiredService<ISetorRepository>();
+        var unidadeId = Guid.NewGuid();
+        var guicheId = Guid.NewGuid();
+        var endereco = new Endereco(body.Logradouro, body.Numero, body.Cidade, body.Uf, body.Cep);
+        await setorRepo.SaveAsync(Setor.Criar(unidadeId, body.Nome, new[] { new Guiche(guicheId, "M1") }, endereco));
+
+        return Results.Created($"/empresas/{tenantId}", new { tenantId, unidadeId });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).AllowAnonymous();
+
 static string ObterChaveJwt(IConfiguration config)
 {
     var chave = config["Jwt:Key"];
@@ -486,6 +511,7 @@ public record TransferirBody(Guid SetorDestino);
 public record AlocarBody(Guid GuicheId);
 public record EscalarBody(Turno Turno);
 public record AuthBody(string Email, string Password);
+public record EmpresaBody(string Nome, string? Cnpj, string Logradouro, string Numero, string Cidade, string Uf, string Cep);
 public record ChangeBody(string Atual, string Nova);
 public record EmailBody(string Email);
 public record ResetBody(string Email, string Token, string Nova);
