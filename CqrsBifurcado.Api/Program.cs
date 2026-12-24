@@ -429,6 +429,40 @@ app.MapPost("/auth/login", async (AuthBody body, UserManager<AppUser> userManage
     return Results.Ok(new { token = escrita });
 }).AllowAnonymous();
 
+app.MapPost("/auth/change-password", async (ChangeBody body, UserManager<AppUser> userManager, ClaimsPrincipal usuario) =>
+{
+    var user = await userManager.GetUserAsync(usuario);
+    if (user is null) return Results.Unauthorized();
+
+    var result = await userManager.ChangePasswordAsync(user, body.Atual, body.Nova);
+    if (!result.Succeeded)
+        return Results.BadRequest(result.Errors.Select(e => e.Description));
+
+    return Results.Ok(new { ok = true });
+});
+
+app.MapPost("/auth/forgot-password", async (EmailBody body, UserManager<AppUser> userManager) =>
+{
+    var user = await userManager.FindByEmailAsync(body.Email);
+    if (user is null)
+        return Results.Ok(new { ok = true });
+
+    var token = await userManager.GeneratePasswordResetTokenAsync(user);
+    return Results.Ok(new { ok = true, token });
+}).AllowAnonymous();
+
+app.MapPost("/auth/reset-password", async (ResetBody body, UserManager<AppUser> userManager) =>
+{
+    var user = await userManager.FindByEmailAsync(body.Email);
+    if (user is null) return Results.BadRequest(new[] { "Usuário não encontrado." });
+
+    var result = await userManager.ResetPasswordAsync(user, body.Token, body.Nova);
+    if (!result.Succeeded)
+        return Results.BadRequest(result.Errors.Select(e => e.Description));
+
+    return Results.Ok(new { ok = true });
+}).AllowAnonymous();
+
 static string ObterChaveJwt(IConfiguration config)
 {
     var chave = config["Jwt:Key"];
@@ -445,3 +479,6 @@ public record TransferirBody(Guid SetorDestino);
 public record AlocarBody(Guid GuicheId);
 public record EscalarBody(Turno Turno);
 public record AuthBody(string Email, string Password);
+public record ChangeBody(string Atual, string Nova);
+public record EmailBody(string Email);
+public record ResetBody(string Email, string Token, string Nova);

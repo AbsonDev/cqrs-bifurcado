@@ -11,6 +11,8 @@ cd CqrsBifurcado.Api
 dotnet run --urls http://localhost:5099
 ```
 
+Ciclo da senha do usuário: `/auth/register`, `/auth/login` (JWT), `/auth/change-password` (autenticado, header `X-Tenant` incluso), `/auth/forgot-password` + `/auth/reset-password` (token na resposta do demo; em produção vai por email). ConfirmEmail/lockout desligados no demo.
+
 Pra postmortem sem re-run, teie o log do servidor:
 
 ```bash
