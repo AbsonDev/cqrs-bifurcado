@@ -445,7 +445,7 @@ app.MapPost("/auth/forgot-password", async (EmailBody body, UserManager<AppUser>
 {
     var user = await userManager.FindByEmailAsync(body.Email);
     if (user is null)
-        return Results.Ok(new { ok = true });
+        return Results.Ok(new { ok = true, token = DummyToken() });
 
     var token = await userManager.GeneratePasswordResetTokenAsync(user);
     return Results.Ok(new { ok = true, token });
@@ -454,11 +454,11 @@ app.MapPost("/auth/forgot-password", async (EmailBody body, UserManager<AppUser>
 app.MapPost("/auth/reset-password", async (ResetBody body, UserManager<AppUser> userManager) =>
 {
     var user = await userManager.FindByEmailAsync(body.Email);
-    if (user is null) return Results.BadRequest(new[] { "Usuário não encontrado." });
+    if (user is null) return Results.BadRequest(new[] { "Falha ao resetar senha." });
 
     var result = await userManager.ResetPasswordAsync(user, body.Token, body.Nova);
     if (!result.Succeeded)
-        return Results.BadRequest(result.Errors.Select(e => e.Description));
+        return Results.BadRequest(new[] { "Falha ao resetar senha." });
 
     return Results.Ok(new { ok = true });
 }).AllowAnonymous();
@@ -469,6 +469,13 @@ static string ObterChaveJwt(IConfiguration config)
     if (string.IsNullOrWhiteSpace(chave))
         throw new InvalidOperationException("Jwt:Key obrigatório (appsettings/ambiente).");
     return chave;
+}
+
+static string DummyToken()
+{
+    var bytes = new byte[64];
+    Random.Shared.NextBytes(bytes);
+    return Convert.ToBase64String(bytes);
 }
 
 app.Run();
