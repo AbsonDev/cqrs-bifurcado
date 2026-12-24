@@ -21,7 +21,7 @@ public sealed class Senha : Aggregate
     public void Chamar(Guid guicheId)
     {
         if (Status != SenhaStatus.NaFila)
-            throw new InvalidOperationException($"Senha {Numero} não está na fila.");
+            throw new RegraDeNegocioException($"Senha {Numero} não está na fila.");
 
         Emit(new SenhaChamada(Id, guicheId, DateTime.UtcNow));
     }
@@ -29,10 +29,10 @@ public sealed class Senha : Aggregate
     public void IniciarAtendimento(Guid guicheId)
     {
         if (Status != SenhaStatus.Chamada)
-            throw new InvalidOperationException($"Senha {Numero} não está chamada.");
+            throw new RegraDeNegocioException($"Senha {Numero} não está chamada.");
 
         if (GuicheChamada != guicheId)
-            throw new InvalidOperationException("Comparecimento deve ser no guichê que chamou.");
+            throw new RegraDeNegocioException("Comparecimento deve ser no guichê que chamou.");
 
         Emit(new AtendimentoIniciado(Id, guicheId, DateTime.UtcNow));
     }
@@ -40,7 +40,7 @@ public sealed class Senha : Aggregate
     public void Encerrar()
     {
         if (Status != SenhaStatus.EmAtendimento)
-            throw new InvalidOperationException($"Senha {Numero} não está em atendimento.");
+            throw new RegraDeNegocioException($"Senha {Numero} não está em atendimento.");
 
         Emit(new AtendimentoEncerrado(Id, DateTime.UtcNow));
     }
@@ -48,7 +48,7 @@ public sealed class Senha : Aggregate
     public void Transferir(Guid setorDestino)
     {
         if (Status != SenhaStatus.EmAtendimento)
-            throw new InvalidOperationException($"Senha {Numero} não está em atendimento.");
+            throw new RegraDeNegocioException($"Senha {Numero} não está em atendimento.");
 
         Emit(new AtendimentoEncerrado(Id, DateTime.UtcNow));
         Emit(new SenhaTransferida(Id, setorDestino, DateTime.UtcNow));
@@ -57,7 +57,7 @@ public sealed class Senha : Aggregate
     public void Desistir()
     {
         if (Status is not (SenhaStatus.NaFila or SenhaStatus.Chamada))
-            throw new InvalidOperationException($"Senha {Numero} não pode desistir agora.");
+            throw new RegraDeNegocioException($"Senha {Numero} não pode desistir agora.");
 
         Emit(new SenhaCancelada(Id, DateTime.UtcNow));
     }

@@ -17,12 +17,12 @@ public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRe
         if (await setores.GetAsync(command.SetorDestino, ct) is null)
             throw new InvalidOperationException("Setor destino não encontrado.");
 
-        var fatos = senha.Changes.ToList();
         senha.Transferir(command.SetorDestino);
-        fatos = senha.Changes.ToList();
+        var fatos = senha.Changes.ToList();
         await repository.SaveAsync(senha, ct);
 
-        var transferencia = fatos.OfType<SenhaTransferida>().Single();
+        var transferencia = fatos.OfType<SenhaTransferida>().FirstOrDefault()
+            ?? throw new InvalidOperationException("Fato de transferência ausente.");
         var todas = await repository.SenhasDoSetor(command.SetorDestino, ct);
         var numero = todas.Count == 0 ? 1 : todas.Max(s => s.Numero) + 1;
 

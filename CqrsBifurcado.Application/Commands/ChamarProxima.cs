@@ -17,10 +17,10 @@ public sealed class ChamarProximaHandler(
             ?? throw new InvalidOperationException("Setor não encontrado.");
 
         if (!setor.TemGuicho(command.GuicheId))
-            throw new InvalidOperationException("Guichê não pertence ao setor.");
+            throw new RegraDeNegocioException("Guichê não pertence ao setor.");
 
-        var senha = await fila.ProximaDaFila(command.SetorId, ct)
-            ?? throw new InvalidOperationException("Fila vazia.");
+        var senha = await fila.ProximaDaFila(command.SetorId, ct);
+        if (senha is null) throw new FilaVaziaException();
 
         senha.Chamar(command.GuicheId);
         await senhas.SaveAsync(senha, ct);

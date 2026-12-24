@@ -4,6 +4,16 @@ namespace CqrsBifurcado.Infrastructure;
 
 public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISenhaRepository
 {
+    // índice setor -> ids das senhas (fix OCR low #3: evita reidratar TODAS as streams por consulta)
+    private readonly Dictionary<Guid, List<Guid>> _senhasPorSetor = new();
+
+    private void Indexar(Guid setorId, Guid senhaId)
+    {
+        if (!_senhasPorSetor.TryGetValue(setorId, out var ids))
+            _senhasPorSetor[setorId] = ids = new List<Guid>();
+        if (!ids.Contains(senhaId)) ids.Add(senhaId);
+    }
+
     public Task<Senha?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var stream = store.GetStream(id);
@@ -17,18 +27,23 @@ public sealed class EventSourcedSenhaRepository(InMemoryEventStore store) : ISen
     public async Task SaveAsync(Senha senha, CancellationToken cancellationToken = default)
     {
         await store.AppendAsync(senha.Id, senha.Changes.ToList(), cancellationToken);
+        Indexar(senha.SetorId, senha.Id);
         senha.ClearChanges();
     }
 
     public Task<IReadOnlyList<Senha>> SenhasDoSetor(Guid setorId, CancellationToken cancellationToken = default)
     {
         var resultado = new List<Senha>();
+        var ids = _senhasPorSetor.TryGetValue(setorId, out var lista) ? lista : new List<Guid>();
 
-        foreach (var kv in store.TodasAsStreams())
+        foreach (var id in ids)
         {
+            var stream = store.GetStream(id);
+            if (stream.Count == 0) continue;
+
             var senha = new Senha();
-            senha.Rehydrate(kv.Value);
-            if (senha.SetorId == setorId) resultado.Add(senha);
+            senha.Rehydrate(stream);
+            resultado.Add(senha);
         }
 
         return Task.FromResult<IReadOnlyList<Senha>>(resultado);

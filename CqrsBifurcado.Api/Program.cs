@@ -28,15 +28,15 @@ if (app.Environment.IsDevelopment())
 var setorRepo = app.Services.GetRequiredService<ISetorRepository>();
 var caixa = Guid.Parse("10000000-0000-0000-0000-000000000001");
 var suporte = Guid.Parse("10000000-0000-0000-0000-000000000002");
-setorRepo.SaveAsync(Setor.Criar(caixa, "Caixa", new[]
+await setorRepo.SaveAsync(Setor.Criar(caixa, "Caixa", new[]
 {
     Guid.Parse("20000000-0000-0000-0000-000000000001"),
     Guid.Parse("20000000-0000-0000-0000-000000000002")
-})).GetAwaiter().GetResult();
-setorRepo.SaveAsync(Setor.Criar(suporte, "Suporte", new[]
+}));
+await setorRepo.SaveAsync(Setor.Criar(suporte, "Suporte", new[]
 {
     Guid.Parse("20000000-0000-0000-0000-000000000003")
-})).GetAwaiter().GetResult();
+}));
 
 // ─── COMMANDS ──────────────────────────────────────────────────────
 
@@ -60,6 +60,14 @@ app.MapPost("/guiches/{guicheId:guid}/chamar", async (Guid guicheId, ChamarProxi
         var result = await bus.Send(new ChamarProximaCommand(body.SetorId, guicheId));
         return Results.Ok(result);
     }
+    catch (FilaVaziaException)
+    {
+        return Results.NoContent();
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
     catch (InvalidOperationException ex)
     {
         return Results.BadRequest(new { error = ex.Message });
@@ -72,6 +80,10 @@ app.MapPost("/senhas/{senhaId:guid}/comparecer", async (Guid senhaId, Comparecer
     {
         var result = await bus.Send(new RegistrarComparecimentoCommand(senhaId, body.GuicheId));
         return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
     }
     catch (InvalidOperationException ex)
     {
@@ -86,6 +98,10 @@ app.MapPost("/senhas/{senhaId:guid}/encerrar", async (Guid senhaId, ICommandDisp
         var result = await bus.Send(new EncerrarAtendimentoCommand(senhaId));
         return Results.Ok(result);
     }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
     catch (InvalidOperationException ex)
     {
         return Results.BadRequest(new { error = ex.Message });
@@ -99,6 +115,10 @@ app.MapPost("/senhas/{senhaId:guid}/desistir", async (Guid senhaId, ICommandDisp
         var result = await bus.Send(new DesistirDaFilaCommand(senhaId));
         return Results.Ok(result);
     }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
     catch (InvalidOperationException ex)
     {
         return Results.BadRequest(new { error = ex.Message });
@@ -111,6 +131,10 @@ app.MapPost("/senhas/{senhaId:guid}/transferir", async (Guid senhaId, Transferir
     {
         var result = await bus.Send(new TransferirSenhaCommand(senhaId, body.SetorDestino));
         return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
     }
     catch (InvalidOperationException ex)
     {
