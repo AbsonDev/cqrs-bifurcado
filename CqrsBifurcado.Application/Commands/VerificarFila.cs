@@ -12,11 +12,11 @@ public sealed record VerificarFilaCommand() : IRequest<Unit>;
 
 public sealed class VerificarFilaHandler(
     ISenhaRepository repository,
-    IOptions<FilaOptions> options) : IRequestHandler<VerificarFilaCommand, Unit>
+    ITenantPolicyResolver policies) : IRequestHandler<VerificarFilaCommand, Unit>
 {
     public async Task<Unit> Handle(VerificarFilaCommand command, CancellationToken ct = default)
     {
-        var opts = options.Value;
+        var opts = policies.ParaTenant();
         var agora = DateTime.UtcNow;
 
         var chamadas = await repository.SenhasEmStatus(SenhaStatus.Chamada, ct);

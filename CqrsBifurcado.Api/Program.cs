@@ -19,6 +19,8 @@ builder.Services.AddMediatR(cfg =>
 });
 builder.Services.AddScoped<TenantContext>();
 builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+builder.Services.AddScoped<ITenantAccessor>(sp => sp.GetRequiredService<TenantContext>());
+builder.Services.AddScoped<ITenantPolicyResolver, TenantPolicyResolver>();
 builder.Services.AddScoped<IPainelReadModel>(sp =>
 {
     var store = sp.GetRequiredService<InMemoryEventStore>();
@@ -34,7 +36,7 @@ builder.Services.AddScoped<ISetorRepository, EventSourcedSetorRepository>();
 builder.Services.AddScoped<FilaDeAtendimento>(sp =>
     new FilaDeAtendimento(
         sp.GetRequiredService<ISenhaRepository>(),
-        sp.GetRequiredService<IOptions<FilaOptions>>().Value.CategoriaOrdem));
+        sp.GetRequiredService<ITenantPolicyResolver>().ParaTenant().CategoriaOrdem));
 builder.Services.AddScoped<IAtendenteReadModel>(sp =>
 {
     var store = sp.GetRequiredService<InMemoryEventStore>();
