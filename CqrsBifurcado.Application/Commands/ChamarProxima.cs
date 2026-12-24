@@ -10,7 +10,7 @@ public sealed record ChamarProximaResult(Guid SenhaId, int Numero, Guid GuicheId
 public sealed class ChamarProximaHandler(
     ISenhaRepository senhas,
     ISetorRepository setores,
-    FilaDeAtendimento fila) : IRequestHandler<ChamarProximaCommand, ChamarProximaResult>
+    IFilaDeAtendimento fila) : IRequestHandler<ChamarProximaCommand, ChamarProximaResult>
 {
     public async Task<ChamarProximaResult> Handle(ChamarProximaCommand command, CancellationToken ct = default)
     {

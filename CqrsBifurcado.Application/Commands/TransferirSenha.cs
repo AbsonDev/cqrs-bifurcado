@@ -7,7 +7,7 @@ public sealed record TransferirSenhaCommand(Guid SenhaId, Guid SetorDestino) : I
 
 public sealed record TransferirSenhaResult(Guid NovaSenhaId, int Numero);
 
-public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRepository setores, FilaDeAtendimento fila)
+public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRepository setores, IFilaDeAtendimento fila)
     : IRequestHandler<TransferirSenhaCommand, TransferirSenhaResult>
 {
     public async Task<TransferirSenhaResult> Handle(TransferirSenhaCommand command, CancellationToken ct = default)

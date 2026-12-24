@@ -4,7 +4,7 @@ namespace CqrsBifurcado.Domain;
 /// Domain Service: operação que envolve várias senhas (política da fila)
 /// e não pertence naturalmente a uma única entidade.
 /// </summary>
-public sealed class FilaDeAtendimento(ISenhaRepository senhas, IAgendamentoRepository agenda, IEnumerable<Prioridade> ordemPrioridades, int precedenciaAgendadoMinutos)
+public sealed class FilaDeAtendimento(ISenhaRepository senhas, IAgendamentoRepository agenda, IEnumerable<Prioridade> ordemPrioridades, int precedenciaAgendadoMinutos) : IFilaDeAtendimento
 {
     /// <summary>inv10: saltos máximos da cadeia de vinculadas (terceiro salto é regra de negócio).</summary>
     public const int LimiteSaltosVinculadas = 2;

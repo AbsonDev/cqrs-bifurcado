@@ -148,7 +148,7 @@ builder.Services.AddScoped<IPainelReadModel>(sp =>
 builder.Services.AddSingleton<InMemoryEventStore>();
 builder.Services.AddScoped<ISenhaRepository, EventSourcedSenhaRepository>();
 builder.Services.AddScoped<ISetorRepository, EventSourcedSetorRepository>();
-builder.Services.AddScoped<FilaDeAtendimento>(sp =>
+builder.Services.AddScoped<IFilaDeAtendimento>(sp =>
 {
     var opts = sp.GetRequiredService<ITenantPolicyResolver>().ParaTenant();
     return new FilaDeAtendimento(
@@ -180,8 +180,6 @@ app.MapOpenApi().AllowAnonymous();
 app.MapScalarApiReference().AllowAnonymous();
 
 // seed multitenant: setores com guichês por tenant (streams chaveadas tenant|id)
-var caixa = Guid.Parse("10000000-0000-0000-0000-000000000001");
-var suporte = Guid.Parse("10000000-0000-0000-0000-000000000002");
 var tenants = new[] { "default", "acme" };
 
 foreach (var tenant in tenants)
@@ -189,20 +187,9 @@ foreach (var tenant in tenants)
     using var seedScope = app.Services.CreateScope();
     var seedTenant = seedScope.ServiceProvider.GetRequiredService<TenantContext>();
     seedTenant.TenantId = tenant;
-    var setorRepo = seedScope.ServiceProvider.GetRequiredService<ISetorRepository>();
-    await setorRepo.SaveAsync(Setor.Criar(caixa, "Caixa", new[]
-    {
-        new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000001"), "P1"),
-        new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000002"), "P2")
-    }, new Endereco("Av Central", "100", "Cidade", "SP", "01001000")));
-    await setorRepo.SaveAsync(Setor.Criar(suporte, "Suporte", new[]
-    {
-        new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000003"), "S1")
-    }, new Endereco("Rua B", "s/n", "Cidade", "SP", "02002000")));
-
-    var empresaRepo = seedScope.ServiceProvider.GetRequiredService<IEmpresaRepository>();
+    var mediator = seedScope.ServiceProvider.GetRequiredService<IMediator>();
     var nomeDemo = tenant == "default" ? "Empresa Padrão" : "Acme Ltda";
-    await empresaRepo.SaveAsync(Empresa.Criar(Guid.NewGuid(), tenant, nomeDemo, null));
+    await mediator.Send(new SeedCommand(tenant, nomeDemo));
 }
 
 using (var initScope = app.Services.CreateScope())
@@ -617,23 +604,13 @@ app.MapPost("/empresas", async (EmpresaBody body) =>
 {
     try
     {
-        var tenantId = Guid.NewGuid().ToString();
-        var cnpj = body.Cnpj is null ? null : new Cnpj(body.Cnpj);
-
         using var scope = app.Services.CreateScope();
         var tc = scope.ServiceProvider.GetRequiredService<TenantContext>();
+        var tenantId = Guid.NewGuid().ToString();
         tc.TenantId = tenantId;
-        var setorRepo = scope.ServiceProvider.GetRequiredService<ISetorRepository>();
-        var unidadeId = Guid.NewGuid();
-        var guicheId = Guid.NewGuid();
-        var endereco = new Endereco(body.Logradouro, body.Numero, body.Cidade, body.Uf, body.Cep);
-        await setorRepo.SaveAsync(Setor.Criar(unidadeId, body.Nome, new[] { new Guiche(guicheId, "M1") }, endereco));
-
-        var empresaRepo = scope.ServiceProvider.GetRequiredService<IEmpresaRepository>();
-        var empresa = Empresa.Criar(Guid.Parse(tenantId), tenantId, body.Nome, cnpj?.Valor);
-        await empresaRepo.SaveAsync(empresa);
-
-        return Results.Created($"/empresas/{tenantId}", new { tenantId, unidadeId, empresaId = empresa.Id });
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var result = await mediator.Send(new CriarEmpresaCommand(body.Nome, body.Cnpj, body.Logradouro, body.Numero, body.Cidade, body.Uf, body.Cep));
+        return Results.Created($"/empresas/{tenantId}", new { tenantId, unidadeId = result.UnidadeId, empresaId = result.EmpresaId });
     }
     catch (InvalidOperationException ex)
     {
@@ -648,21 +625,9 @@ app.MapPost("/empresas/{tenantId}/unidades", async (string tenantId, UnidadeBody
         using var scope = app.Services.CreateScope();
         var tc = scope.ServiceProvider.GetRequiredService<TenantContext>();
         tc.TenantId = tenantId;
-        var setorRepo = scope.ServiceProvider.GetRequiredService<ISetorRepository>();
-        var existentes = await setorRepo.TodosAsync();
-        if (existentes.Count == 0)
-            throw new InvalidOperationException("Empresa não encontrada.");
-
-        var unidadeId = Guid.NewGuid();
-        var endereco = new Endereco(body.Logradouro, body.Numero, body.Cidade, body.Uf, body.Cep);
-        var guiches = new[]
-        {
-            new Guiche(Guid.NewGuid(), "U1"),
-            new Guiche(Guid.NewGuid(), "U2")
-        };
-        await setorRepo.SaveAsync(Setor.Criar(unidadeId, body.Nome, guiches, endereco));
-
-        return Results.Created($"/empresas/{tenantId}/unidades/{unidadeId}", new { tenantId, unidadeId });
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var result = await mediator.Send(new CriarUnidadeCommand(body.Nome, body.Logradouro, body.Numero, body.Cidade, body.Uf, body.Cep));
+        return Results.Created($"/empresas/{tenantId}/unidades/{result.UnidadeId}", new { tenantId, unidadeId = result.UnidadeId });
     }
     catch (InvalidOperationException ex)
     {
@@ -670,13 +635,12 @@ app.MapPost("/empresas/{tenantId}/unidades", async (string tenantId, UnidadeBody
     }
 });
 
-app.MapPost("/clientes", async (ClienteBody body, IClienteRepository clientes, ITenantContext tenant) =>
+app.MapPost("/clientes", async (ClienteBody body, IMediator mediator) =>
 {
     try
     {
-        var cliente = Cliente.Cadastrar(tenant.TenantId, body.Nome, body.Email, body.Telefone);
-        await clientes.SaveAsync(cliente);
-        return Results.Created($"/clientes/{cliente.Id}", new { clienteId = cliente.Id });
+        var result = await mediator.Send(new CadastrarClienteCommand(body.Nome, body.Email, body.Telefone));
+        return Results.Created($"/clientes/{result.ClienteId}", new { clienteId = result.ClienteId });
     }
     catch (InvalidOperationException ex)
     {
@@ -752,10 +716,10 @@ app.MapPost("/servicos", async (CadastrarServicoCommand command, IMediator media
     }
 });
 
-app.MapGet("/servicos", async (IServicoRepository servicos) =>
+app.MapGet("/servicos", async (IMediator mediator) =>
 {
-    var lista = await servicos.ListarDoTenant(null);
-    return Results.Ok(lista.Select(s => new { s.Id, s.UnidadeId, s.Nome, s.DuracaoMinutos, s.Especialidade, s.Sala, s.Categoria, s.Ativo }));
+    var lista = await mediator.Send(new ListarServicosQuery());
+    return Results.Ok(lista);
 });
 
 app.MapPut("/servicos/{servicoId:guid}", async (Guid servicoId, EditarServicoBody body, IMediator mediator) =>
