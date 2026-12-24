@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using CqrsBifurcado.Api;
 using CqrsBifurcado.Api.Behaviors;
@@ -12,6 +14,11 @@ using CqrsBifurcado.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+builder.Services.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase("auth"));
+builder.Services.AddIdentity<AppUser, IdentityRole>(o => o.SignIn.RequireConfirmedAccount = false)
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders();
+builder.Services.AddAuthorization();
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly);
@@ -79,6 +86,12 @@ foreach (var tenant in tenants)
     }));
 }
 
+using (var initScope = app.Services.CreateScope())
+{
+    var db = initScope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
+}
+
 app.Use(async (context, next) =>
 {
     var tenant = context.Request.Headers["X-Tenant"].FirstOrDefault();
@@ -87,6 +100,9 @@ app.Use(async (context, next) =>
     tc.TenantId = tenant.Trim();
     await next();
 });
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 // ─── COMMANDS ──────────────────────────────────────────────────────
 
@@ -293,6 +309,25 @@ app.MapGet("/painel/{setorId:guid}", async (Guid setorId, IMediator mediator) =>
     return Results.Ok(painel);
 });
 
+app.MapPost("/auth/register", async (AuthBody body, UserManager<AppUser> userManager, ITenantContext tenant) =>
+{
+    var user = new AppUser { UserName = body.Email, Email = body.Email, TenantId = tenant.TenantId };
+    var result = await userManager.CreateAsync(user, body.Password);
+    if (!result.Succeeded)
+        return Results.BadRequest(result.Errors.Select(e => e.Description));
+
+    return Results.Ok(new { user.Id, tenant.TenantId });
+});
+
+app.MapPost("/auth/login", async (AuthBody body, SignInManager<AppUser> signInManager) =>
+{
+    var result = await signInManager.PasswordSignInAsync(body.Email, body.Password, isPersistent: false, lockoutOnFailure: false);
+    if (!result.Succeeded)
+        return Results.Unauthorized();
+
+    return Results.Ok(new { ok = true });
+});
+
 app.Run();
 
 public record ChamarProximaBody(Guid SetorId);
@@ -300,3 +335,4 @@ public record ComparecerBody(Guid GuicheId);
 public record TransferirBody(Guid SetorDestino);
 public record AlocarBody(Guid GuicheId);
 public record EscalarBody(Turno Turno);
+public record AuthBody(string Email, string Password);
