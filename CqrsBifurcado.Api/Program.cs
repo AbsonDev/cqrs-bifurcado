@@ -164,6 +164,7 @@ builder.Services.AddScoped<IAtendenteReadModel>(sp =>
 builder.Services.AddScoped<IAtendenteRepository, EventSourcedAtendenteRepository>();
 builder.Services.AddScoped<IAgendamentoRepository, EventSourcedAgendamentoRepository>();
 builder.Services.AddScoped<IServicoRepository, EventSourcedServicoRepository>();
+builder.Services.AddScoped<IEmpresaRepository, EventSourcedEmpresaRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -192,6 +193,10 @@ foreach (var tenant in tenants)
     {
         new Guiche(Guid.Parse("20000000-0000-0000-0000-000000000003"), "S1")
     }, new Endereco("Rua B", "s/n", "Cidade", "SP", "02002000")));
+
+    var empresaRepo = seedScope.ServiceProvider.GetRequiredService<IEmpresaRepository>();
+    var nomeDemo = tenant == "default" ? "Empresa Padrão" : "Acme Ltda";
+    await empresaRepo.SaveAsync(Empresa.Criar(Guid.NewGuid(), tenant, nomeDemo, null));
 }
 
 using (var initScope = app.Services.CreateScope())
@@ -608,7 +613,6 @@ app.MapPost("/empresas", async (EmpresaBody body) =>
     {
         var tenantId = Guid.NewGuid().ToString();
         var cnpj = body.Cnpj is null ? null : new Cnpj(body.Cnpj);
-        _ = cnpj;
 
         using var scope = app.Services.CreateScope();
         var tc = scope.ServiceProvider.GetRequiredService<TenantContext>();
@@ -619,7 +623,11 @@ app.MapPost("/empresas", async (EmpresaBody body) =>
         var endereco = new Endereco(body.Logradouro, body.Numero, body.Cidade, body.Uf, body.Cep);
         await setorRepo.SaveAsync(Setor.Criar(unidadeId, body.Nome, new[] { new Guiche(guicheId, "M1") }, endereco));
 
-        return Results.Created($"/empresas/{tenantId}", new { tenantId, unidadeId });
+        var empresaRepo = scope.ServiceProvider.GetRequiredService<IEmpresaRepository>();
+        var empresa = Empresa.Criar(Guid.Parse(tenantId), tenantId, body.Nome, cnpj?.Valor);
+        await empresaRepo.SaveAsync(empresa);
+
+        return Results.Created($"/empresas/{tenantId}", new { tenantId, unidadeId, empresaId = empresa.Id });
     }
     catch (InvalidOperationException ex)
     {
