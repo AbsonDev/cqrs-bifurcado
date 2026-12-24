@@ -17,4 +17,10 @@ public sealed class FilaOptions
     };
 
     public int TickSegundos { get; set; } = 1;
+
+    /// <summary>Janela em volta de agora em que agendado devido trava a chamada (precedência), minutos.</summary>
+    public int PrecedenciaAgendadoMinutos { get; set; } = 15;
+
+    /// <summary>Teto de agendamentos ativos por horário (capacidade da unidade), config Fila:TetoAgendamentosPorHorario.</summary>
+    public int TetoAgendamentosPorHorario { get; set; } = 5;
 }

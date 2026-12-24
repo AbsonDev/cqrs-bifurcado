@@ -30,13 +30,13 @@ Todo request leva o tenant no header **`X-Tenant`** (padrão `default`); token J
 | Método | Rota | Lado |
 |---|---|---|
 | POST | `/senhas` `{setorId, prioridade}` | Command — emite senha (número sequencial por setor) |
-| POST | `/guiches/{guicheId}/chamar` `{setorId}` | Command — chama próxima; agendado devido na janela ±15min tem precedência (`409 Aguardar agendado…`) |
+| POST | `/guiches/{guicheId}/chamar` `{setorId}` | Command — chama próxima; agendado devido na janela `Fila:PrecedenciaAgendadoMinutos` (padrão 15min) tem precedência (`409 Aguardar agendado…`) |
 | POST | `/senhas/{id}/comparecer` `{guicheId}` | Command — inicia atendimento (só no guichê que chamou) |
 | POST | `/senhas/{id}/encerrar` | Command — finaliza atendimento |
 | POST | `/senhas/{id}/desistir` | Command — desistência (só NaFila/Chamada) |
 | POST | `/senhas/{id}/transferir` `{setorDestino}` | Command — transfere atendimento p/ outro setor (senha vinculada, limite 2 saltos) |
 | POST | `/atendentes` / alocar / desalocar / escalar / desescalar | Command — gestão de atendentes (**admin do tenant**) |
-| POST | `/agendamentos` (+ `/cancelar`, `/atender`) | Command — agendamento: cancelamento 2h de antecedência, capacidade 5/horário |
+| POST | `/agendamentos` (+ `/cancelar`, `/atender`) | Command — agendamento: cancelamento 2h de antecedência, capacidade `Fila:TetoAgendamentosPorHorario` (padrão 5/horário) |
 | POST | `/empresas` | Command — onboarding de empresa (tenant dinâmico, público) |
 | POST | `/empresas/{tenantId}/unidades` | Command — unidade extra (**admin do tenant**) |
 | POST | `/clientes` `{nome, email, telefone?}` | Command — onboarding público: autocadastro do cliente no tenant (AllowAnonymous, header `X-Tenant`) |

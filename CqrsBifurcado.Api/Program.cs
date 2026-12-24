@@ -149,9 +149,14 @@ builder.Services.AddSingleton<InMemoryEventStore>();
 builder.Services.AddScoped<ISenhaRepository, EventSourcedSenhaRepository>();
 builder.Services.AddScoped<ISetorRepository, EventSourcedSetorRepository>();
 builder.Services.AddScoped<FilaDeAtendimento>(sp =>
-    new FilaDeAtendimento(
+{
+    var opts = sp.GetRequiredService<ITenantPolicyResolver>().ParaTenant();
+    return new FilaDeAtendimento(
         sp.GetRequiredService<ISenhaRepository>(),
-        sp.GetRequiredService<ITenantPolicyResolver>().ParaTenant().CategoriaOrdem));
+        sp.GetRequiredService<IAgendamentoRepository>(),
+        opts.CategoriaOrdem,
+        opts.PrecedenciaAgendadoMinutos);
+});
 builder.Services.AddScoped<IAtendenteReadModel>(sp =>
 {
     var store = sp.GetRequiredService<InMemoryEventStore>();

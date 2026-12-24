@@ -27,7 +27,9 @@ public sealed class TenantPolicyResolver(
         {
             TimeoutChamadaSegundos = configuration.GetValue<int>("Fila:TimeoutChamadaSegundos", 30),
             CategoriaOrdem = configuration.GetValue<List<Prioridade>>("Fila:CategoriaOrdem") ?? new List<Prioridade> { Prioridade.Preferencial, Prioridade.Normal },
-            SlaPorCategoria = configuration.GetSection("Fila:SlaPorCategoria").Get<Dictionary<string, int>>() ?? new Dictionary<string, int> { ["Normal"] = 900, ["Preferencial"] = 600 }
+            SlaPorCategoria = configuration.GetSection("Fila:SlaPorCategoria").Get<Dictionary<string, int>>() ?? new Dictionary<string, int> { ["Normal"] = 900, ["Preferencial"] = 600 },
+            PrecedenciaAgendadoMinutos = configuration.GetValue<int>("Fila:PrecedenciaAgendadoMinutos", 15),
+            TetoAgendamentosPorHorario = configuration.GetValue<int>("Fila:TetoAgendamentosPorHorario", 5)
         };
 
         var tenantSection = configuration.GetSection($"Tenants:{tenant}");
@@ -40,6 +42,14 @@ public sealed class TenantPolicyResolver(
             var slaSec = tenantSection.GetSection("SlaPorCategoria").Get<Dictionary<string, int>>();
             if (slaSec is { Count: > 0 })
                 global.SlaPorCategoria = slaSec;
+
+            var precSec = tenantSection.GetValue<int?>("PrecedenciaAgendadoMinutos");
+            if (precSec.HasValue)
+                global.PrecedenciaAgendadoMinutos = precSec.Value;
+
+            var tetoSec = tenantSection.GetValue<int?>("TetoAgendamentosPorHorario");
+            if (tetoSec.HasValue)
+                global.TetoAgendamentosPorHorario = tetoSec.Value;
         }
 
         return global;

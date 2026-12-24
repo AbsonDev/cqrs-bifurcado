@@ -25,8 +25,7 @@ public sealed class AlocarAtendenteHandler(
             throw new RegraDeNegocioException("Atendente não pertence ao setor do guichê.");
 
         var todos = await atendentes.TodosAsync(ct);
-        if (todos.Any(a => a.GuicheId == command.GuicheId && a.Id != command.AtendenteId))
-            throw new RegraDeNegocioException("Guichê já possui atendente.");
+        Atendente.ValidarGuicheExclusivo(todos, command.GuicheId, command.AtendenteId);
 
         atendente.Alocar(command.GuicheId);
         await atendentes.SaveAsync(atendente, ct);

@@ -18,9 +18,7 @@ public sealed class TransferirSenhaHandler(ISenhaRepository repository, ISetorRe
         if (await setores.GetAsync(command.SetorDestino, ct) is null)
             throw new InvalidOperationException("Setor destino não encontrado.");
 
-        var profundidade = await fila.ProfundidadeCadeia(senha.Id, ct);
-        if (profundidade + 1 > 2)
-            throw new RegraDeNegocioException("Limite de transferências excedido.");
+        await fila.GarantirLimiteTransferencias(senha.Id, ct);
 
         senha.Transferir(command.SetorDestino);
         var fatos = senha.Changes.ToList();

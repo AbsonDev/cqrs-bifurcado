@@ -21,8 +21,11 @@ public sealed class Agendamento : Aggregate
         return ag;
     }
 
-    public void Cancelar(DateTime agora)
+    public void Cancelar(DateTime agora, bool servicoAtivo)
     {
+        if (!servicoAtivo)
+            throw new RegraDeNegocioException("Serviço desativado ou inexistente.");
+
         if (Status is AgendamentoStatus.Cancelado or AgendamentoStatus.Atendido or AgendamentoStatus.NoShow)
             throw new RegraDeNegocioException("Agendamento não pode ser cancelado.");
 
@@ -33,8 +36,11 @@ public sealed class Agendamento : Aggregate
         Emit(new AgendamentoCancelado(Id, agora));
     }
 
-    public void Atender(DateTime agora)
+    public void Atender(DateTime agora, bool servicoAtivo)
     {
+        if (!servicoAtivo)
+            throw new RegraDeNegocioException("Serviço desativado ou inexistente.");
+
         if (Status is not (AgendamentoStatus.Marcado or AgendamentoStatus.Confirmado))
             throw new RegraDeNegocioException("Agendamento não pode ser atendido.");
 

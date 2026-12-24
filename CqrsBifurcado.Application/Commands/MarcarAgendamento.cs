@@ -11,10 +11,9 @@ public sealed class MarcarAgendamentoHandler(
     IAgendamentoRepository agenda,
     IClienteRepository clientes,
     ISetorRepository setores,
-    IServicoRepository servicos) : IRequestHandler<MarcarAgendamentoCommand, MarcarAgendamentoResult>
+    IServicoRepository servicos,
+    ITenantPolicyResolver policies) : IRequestHandler<MarcarAgendamentoCommand, MarcarAgendamentoResult>
 {
-    public const int TetoPorHorario = 5;
-
     public async Task<MarcarAgendamentoResult> Handle(MarcarAgendamentoCommand command, CancellationToken ct = default)
     {
         if (await clientes.GetAsync(command.ClienteId, ct) is null)
@@ -28,8 +27,9 @@ public sealed class MarcarAgendamentoHandler(
         if (servico.UnidadeId != command.UnidadeId)
             throw new InvalidOperationException("Serviço não pertence à unidade.");
 
+        var teto = policies.ParaTenant().TetoAgendamentosPorHorario;
         var ativos = await agenda.ContarAtivosNoHorario(command.UnidadeId, command.DataHora, ct);
-        if (ativos >= TetoPorHorario)
+        if (ativos >= teto)
             throw new RegraDeNegocioException("Lotação de agendamentos no horário.");
 
         var agendamento = Agendamento.Marcar(command.UnidadeId, command.ClienteId, command.DataHora, command.ServicoId);

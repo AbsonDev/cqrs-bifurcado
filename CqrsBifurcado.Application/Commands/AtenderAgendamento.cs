@@ -16,10 +16,9 @@ public sealed class AtenderAgendamentoHandler(IAgendamentoRepository agenda, ISe
             ?? throw new InvalidOperationException("Agendamento não encontrado.");
 
         var servico = await servicos.GetAsync(agendamento.ServicoId, ct);
-        if (servico is null || !servico.Ativo)
-            throw new RegraDeNegocioException("Serviço desativado ou inexistente.");
+        var servicoAtivo = servico is not null && servico.Ativo;
 
-        agendamento.Atender(DateTime.UtcNow);
+        agendamento.Atender(DateTime.UtcNow, servicoAtivo);
         await agenda.SaveAsync(agendamento, ct);
 
         return new AtenderAgendamentoResult(agendamento.Id);

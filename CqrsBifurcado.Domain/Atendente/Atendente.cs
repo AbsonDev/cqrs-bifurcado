@@ -10,6 +10,16 @@ public sealed class Atendente : Aggregate
 
     private readonly List<Turno> _turnos = new();
 
+    /// <summary>
+    /// inv12: guichê com no máximo um atendente por vez — regra sobre o conjunto de atendentes
+    /// (AtendenteAlocado/AtendenteDesalocado mantêm o lado atendente no aggregate).
+    /// </summary>
+    public static void ValidarGuicheExclusivo(IReadOnlyList<Atendente> todos, Guid guicheId, Guid excetoId)
+    {
+        if (todos.Any(a => a.GuicheId == guicheId && a.Id != excetoId))
+            throw new RegraDeNegocioException("Guichê já possui atendente.");
+    }
+
     public static Atendente Cadastrar(Guid setorId, string nome)
     {
         if (string.IsNullOrWhiteSpace(nome))
