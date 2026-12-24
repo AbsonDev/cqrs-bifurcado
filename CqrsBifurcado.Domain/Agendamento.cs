@@ -36,6 +36,14 @@ public sealed class Agendamento : Aggregate
         Emit(new AgendamentoCancelado(Id, agora));
     }
 
+    public void Atender(DateTime agora)
+    {
+        if (Status is not (AgendamentoStatus.Marcado or AgendamentoStatus.Confirmado))
+            throw new RegraDeNegocioException("Agendamento não pode ser atendido.");
+
+        Emit(new AgendamentoAtendido(Id, agora));
+    }
+
     protected override void Apply(IDomainEvent e)
     {
         switch (e)

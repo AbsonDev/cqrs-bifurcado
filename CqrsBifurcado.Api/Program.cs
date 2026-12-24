@@ -554,6 +554,23 @@ app.MapPost("/agendamentos/{agendamentoId:guid}/cancelar", async (Guid agendamen
     }
 });
 
+app.MapPost("/agendamentos/{agendamentoId:guid}/atender", async (Guid agendamentoId, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new AtenderAgendamentoCommand(agendamentoId));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 static string ObterChaveJwt(IConfiguration config)
 {
     var chave = config["Jwt:Key"];

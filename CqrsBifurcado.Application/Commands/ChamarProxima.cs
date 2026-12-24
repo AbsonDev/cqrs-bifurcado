@@ -10,7 +10,8 @@ public sealed record ChamarProximaResult(Guid SenhaId, int Numero, Guid GuicheId
 public sealed class ChamarProximaHandler(
     ISenhaRepository senhas,
     ISetorRepository setores,
-    FilaDeAtendimento fila) : IRequestHandler<ChamarProximaCommand, ChamarProximaResult>
+    FilaDeAtendimento fila,
+    IAgendamentoRepository agenda) : IRequestHandler<ChamarProximaCommand, ChamarProximaResult>
 {
     public async Task<ChamarProximaResult> Handle(ChamarProximaCommand command, CancellationToken ct = default)
     {
@@ -23,6 +24,10 @@ public sealed class ChamarProximaHandler(
         var vivas = await senhas.SenhasPorGuiche(command.GuicheId, ct);
         if (vivas.Count > 0)
             throw new RegraDeNegocioException($"Guichê ocupado com a senha {vivas[0].Numero}.");
+
+        var devidos = await agenda.AgendamentosDevidos(command.SetorId, DateTime.UtcNow, TimeSpan.FromMinutes(15), ct);
+        if (devidos.Count > 0)
+            throw new RegraDeNegocioException($"Aguardar agendado das {devidos[0].DataHora:HH:mm}.");
 
         var senha = await fila.ProximaDaFila(command.SetorId, ct);
         if (senha is null) throw new FilaVaziaException();
