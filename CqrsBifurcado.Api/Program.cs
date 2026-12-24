@@ -730,6 +730,57 @@ app.MapGet("/servicos", async (IServicoRepository servicos) =>
     return Results.Ok(lista.Select(s => new { s.Id, s.UnidadeId, s.Nome, s.DuracaoMinutos }));
 });
 
+app.MapPut("/servicos/{servicoId:guid}", async (Guid servicoId, EditarServicoBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new EditarServicoCommand(servicoId, body.Nome, body.DuracaoMinutos, body.Especialidade, body.Sala));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/servicos/{servicoId:guid}/desativar", async (Guid servicoId, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new DesativarServicoCommand(servicoId));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/servicos/{servicoId:guid}/reativar", async (Guid servicoId, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new ReativarServicoCommand(servicoId));
+        return Results.Ok(result);
+    }
+    catch (RegraDeNegocioException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 static string ObterChaveJwt(IConfiguration config)
 {
     var chave = config["Jwt:Key"];
@@ -753,6 +804,7 @@ public record TransferirBody(Guid SetorDestino);
 public record AlocarBody(Guid GuicheId);
 public record EscalarBody(Turno Turno);
 public record AuthBody(string Email, string Password);
+public record EditarServicoBody(string Nome, int DuracaoMinutos, string? Especialidade, string? Sala);
 public record EmpresaBody(string Nome, string? Cnpj, string Logradouro, string Numero, string Cidade, string Uf, string Cep);
 public record UnidadeBody(string Nome, string Logradouro, string Numero, string Cidade, string Uf, string Cep);
 public record ChangeBody(string Atual, string Nova);
