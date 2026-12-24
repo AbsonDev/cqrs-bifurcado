@@ -5,6 +5,9 @@ using MediatR;
 using CqrsBifurcado.Application.Commands;
 using CqrsBifurcado.Application.Queries;
 using CqrsBifurcado.Domain;
+using CqrsBifurcado.Evento.EsperaVirtual.Application.Commands;
+using CqrsBifurcado.Evento.EsperaVirtual.Domain;
+using CqrsBifurcado.Evento.EsperaVirtual.Infrastructure;
 using CqrsBifurcado.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +16,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(EmitirSenhaHandler).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(CriarEsperaHandler).Assembly);
     cfg.AddOpenBehavior(typeof(GateBehavior<,>));
 });
 builder.Services.AddSingleton<SenhaReadModel>();
@@ -26,6 +30,8 @@ builder.Services.AddSingleton<AtendenteReadModel>();
 builder.Services.AddSingleton<IAtendenteReadModel>(sp => sp.GetRequiredService<AtendenteReadModel>());
 builder.Services.AddSingleton<IEventSubscriber>(sp => sp.GetRequiredService<AtendenteReadModel>());
 builder.Services.AddSingleton<IAtendenteRepository, EventSourcedAtendenteRepository>();
+builder.Services.AddSingleton<InMemoryEsperaStore>();
+builder.Services.AddSingleton<IEsperaRepository, EventSourcedEsperaRepository>();
 builder.Services.Configure<FilaOptions>(builder.Configuration.GetSection("Fila"));
 builder.Services.AddHostedService<FilaJob>();
 
@@ -235,6 +241,70 @@ app.MapPost("/atendentes/{atendenteId:guid}/desescalar", async (Guid atendenteId
     }
 });
 
+app.MapPost("/espera-virtual/lotes", async (CriarEsperaCommand command, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(command);
+        return Results.Created($"/espera-virtual/lotes/{result.LoteId}", result);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/espera-virtual/lotes/{loteId:guid}/entrar", async (Guid loteId, EntrarBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new EntrarNaEsperaCommand(loteId, body.Email));
+        return Results.Ok(result);
+    }
+    catch (RegraEsperaException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/espera-virtual/lotes/{loteId:guid}/liberar", async (Guid loteId, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new LiberarLoteCommand(loteId));
+        return Results.Ok(result);
+    }
+    catch (RegraEsperaException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/espera-virtual/lotes/{loteId:guid}/checkout", async (Guid loteId, EntrarBody body, IMediator mediator) =>
+{
+    try
+    {
+        var result = await mediator.Send(new CheckoutCommand(loteId, body.Email));
+        return Results.Ok(result);
+    }
+    catch (RegraEsperaException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 // ─── QUERIES ────────────────────────────────────────────────────────
 
 app.MapGet("/setores", async (IMediator mediator) =>
@@ -262,3 +332,4 @@ public record ComparecerBody(Guid GuicheId);
 public record TransferirBody(Guid SetorDestino);
 public record AlocarBody(Guid GuicheId);
 public record EscalarBody(Turno Turno);
+public record EntrarBody(string Email);
